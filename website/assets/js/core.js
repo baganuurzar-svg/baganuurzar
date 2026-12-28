@@ -645,7 +645,7 @@ function renderFooter(){
       <div><a class="brand footbrand" href="index.html"><div class="logo">${logoSVG()}</div><div><b>БАГАНУУРЫН ЗАР</b><small>НЭГ ДОР · БҮХ ТӨРЛИЙН ЗАР</small></div></a></div>
       <p class="footabout"><strong>Багануурчуудын худалдаа, үйлчилгээний талбар.</strong><br>Зар, дуртай зар, хэрэглэгчийн мэдээлэл серверт аюулгүй хадгалагдана.</p>
     </div>
-    <div class="footlinks"><a href="index.html">Нүүр</a><a href="search.html">Бүх зар</a><a href="safety.html">Аюулгүй байдал</a>${WALLET_ON?'<a href="wallet.html">Хэтэвч</a>':""}<a href="post-ad.html">Зар нэмэх</a><a href="my-ads.html">Миний зарууд</a><a href="favorites.html">Дуртай</a><a href="notifications.html">Мэдэгдэл</a><a href="messages.html">Мессеж</a><a href="profile.html">Профайл</a><a href="my-shop.html">Миний дэлгүүр</a><a href="admin.html" id="footAdmin" hidden>Админ</a></div>
+    <div class="footlinks"><a href="index.html">Нүүр</a><a href="search.html">Бүх зар</a><a href="safety.html">Аюулгүй байдал</a><a href="terms.html">Үйлчилгээний нөхцөл</a>${WALLET_ON?'<a href="wallet.html">Хэтэвч</a>':""}<a href="post-ad.html">Зар нэмэх</a><a href="my-ads.html">Миний зарууд</a><a href="favorites.html">Дуртай</a><a href="notifications.html">Мэдэгдэл</a><a href="messages.html">Мессеж</a><a href="profile.html">Профайл</a><a href="my-shop.html">Миний дэлгүүр</a><a href="admin.html" id="footAdmin" hidden>Админ</a></div>
     <div class="footbase"><span><strong>БАГАНУУРЫН ЗАР</strong><span class="fb-dia" aria-hidden="true"></span>Багануур дүүрэг<span class="fb-dia" aria-hidden="true"></span>Цэнхэр тэнгэр</span><span>Нэг дор · Бүх төрлийн зар</span></div>
   </div></footer>`;
 }

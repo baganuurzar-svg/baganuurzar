@@ -194,6 +194,8 @@ if($("regForm")){
     if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){ml.classList.add("bad");ml.focus();toast("Зөв имэйл хаяг оруулна уу");return}
     if(isShadowEmail(mail)){ml.classList.add("bad");ml.focus();toast("Энэ имэйл хаягийг ашиглах боломжгүй. Жинхэнэ имэйл хаягаа оруулна уу");return}
     if(!pw.value||pw.value.length<6){pw.classList.add("bad");pw.focus();toast("Нууц үг хамгийн багадаа 6 тэмдэгт байх ёстой");return}
+    const tm=$("rTerms");
+    if(tm&&!tm.checked){tm.classList.add("bad");tm.focus();toast("Үйлчилгээний нөхцөл, зар нийтлэх журмыг хүлээн зөвшөөрөх ёстой");return}
     {const hp=$("rSite"); if(hp&&hp.value.trim()){return}}
     const ct=capTok("regCap"); if(ct===null)return;
     const btn=f.querySelector('button[type="submit"]'); setBusy(btn,true);
@@ -214,6 +216,7 @@ if($("regForm")){
     }catch(err){capReset("regCap");toast(authErr(err));setBusy(btn,false)}
   });
   ["rUser","rEmail","rPass"].forEach(id=>{$(id).addEventListener("input",clearBad);$(id).addEventListener("change",clearBad)});
+  const tm2=$("rTerms"); if(tm2)tm2.addEventListener("change",()=>tm2.classList.remove("bad"));
   /* Имэйл хоосон үед «Бүртгүүлэх» товчийг идэвхгүй болгож, имэйлгүй бүртгэхийг хориглоно */
   const ml2=$("rEmail"), btn2=f.querySelector('button[type="submit"]');
   const syncRegBtn=()=>{if(!btn2||!ml2)return;const empty=!ml2.value.trim();btn2.disabled=empty;btn2.title=empty?"Эхлээд имэйл хаягаа оруулна уу":""};

@@ -11,13 +11,13 @@
 - **Имэйл:** Resend SMTP (`noreply@baganuurzar.ub.mn`), DNS Datacom
 - **CAPTCHA:** Cloudflare Turnstile (Supabase Auth captcha ON)
 - **GitHub:** `baganuurzar-svg/baganuurzar` (public), үндсэн салбар `main`
-- **Автомат хяналт:** `.github/workflows/monitor.yml` + `scripts/monitor.mjs` (15 мин тутам, 31 шалгалт; алдаа гарвал `monitor` label-тэй issue)
+- **Автомат хяналт:** `.github/workflows/monitor.yml` + `scripts/monitor.mjs` (15 мин тутам, 32 шалгалт; алдаа гарвал `monitor` label-тэй issue)
 
 ## 2. Бүтэц
 
 | Зам | Агуулга |
 |---|---|
-| `website/` | Статик сайт: 18 HTML (`index, search, listing, post-ad, edit-ad, my-ads, favorites, messages, my-shop, notifications, profile, wallet, login, register, reset-password, safety, admin, 404`), `assets/css/style.css`, `assets/css/admin.css`, `assets/js/*.js`, `assets/js/config.js` |
+| `website/` | Статик сайт: 19 HTML (`index, search, listing, post-ad, edit-ad, my-ads, favorites, messages, my-shop, notifications, profile, wallet, login, register, reset-password, safety, terms, admin, 404`), `assets/css/style.css`, `assets/css/admin.css`, `assets/js/*.js`, `assets/js/config.js` |
 | `website/assets/js/core.js` | Нийтлэг цөм: session/профайл (`user`, `me`), зар (`ads`), категори/байршил, header/footer (`renderHeader`, `renderFooter`), theme (`bgz4_theme`), toast/flash |
 | `website/assets/js/ui.js`, `home.js`, `browse.js`, `ad-form.js`, `my-ads.js`, `wallet.js`, `messages.js`, `my-shop.js`, `profile.js`, `notifications.js`, `favorites.js`, `listing.js`, `search.js`, `auth.js`, `reset.js` | Хуудас бүрийн логик |
 | `website/assets/js/admin.js` + `admin.html` + `assets/css/admin.css` | Marketplace Admin Dashboard — `ADX` namespace, 11 хэсэг, hash routing (`#dash`, `#mod`, `#ads`, …) |
@@ -34,7 +34,7 @@
 4. **Бодит өгөгдөл:** Бодит хэрэглэгчийн зар/профайлыг устгах, эвдэхгүй. Туршилтыг зөвхөн түр QA өгөгдлөөр хийж, дараа нь бүрэн цэвэрлэж, суурь тоотой тулгана.
 5. **Admin session:** Админыг глобал гарах боломжгүй — зөвхөн `SB.auth.signOut({scope:"local"})`.
 6. **Эвдэхгүй байх:** Ажиллаж буй функцийг эвдэхгүй; өөрчлөлт бүрийг live дээр шалгана.
-7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх 18 HTML** дахь `?v=N`-ийг `N+1` болгоно (`?v=22` нь одоогийн). Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
+7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх 19 HTML** дахь `?v=N`-ийг `N+1` болгоно (`?v=23` нь одоогийн). Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
 8. **Deploy:** `firebase deploy --only hosting --project baganuurzar-22851` (Firebase-д нэвтэрсэн байх шаардлагатай).
 9. **Git:** `main` руу commit + push. `git config` өөрчлөхгүй; нууц файл (`.tools/`, zip, лог) gitignore-той. Commit мессеж монголоор, юу/яагаад гэдгийг товч бичнэ.
 10. **Тайлан:** Ажил дуусмагц `SHILJILTIIN_TOLOVLOGOO.md` (шинэ §) болон `supabase/README.md`-д (SQL/тохиргоо өөрчлөгдсөн бол) бичнэ.
@@ -70,6 +70,7 @@ QA-ийн дараа: QA зар/хэрэглэгч/багц/мэдэгдэл/г�
 - `core.js`-ийн `user` (object|null), `me` (auth uid string, нэвтрээгүй бол `"__anon__"`), `ads` (массив) нь lexical globals; `rowToAd`, `adStatus`, `adExpired`, `adLive` туслахуд.
 - `admin.js`: `ADX` namespace — `ADX.nav(view)`, `ADX.load(true)`, `ADX.moderate(id, action)`, `ADX.grantVip`, `ADX.blockUser` → `ADX.saveBlock`, `ADX.setRole`, `ADX.topup`, `ADX.toggleSetting` г.м. `admin.html` нь admin биш хэрэглэгчид «Зөвхөн админ» gate (`.adx-gate`) харуулна; жинхэнэ хамгаалалт нь RLS/RPC.
 - Header/footer `core.js`-д рендэрлэгддэг; footer-ийн «Админ» холбоос (`#footAdmin`) зөвхөн `user.role === "admin"` үед харагдана (`updateAdminLink()`).
+- Үйлчилгээний нөхцөл: `terms.html` (footer-ийн `footlinks`-д холбоос). `register.html`-д заавал тэмдэглэх `#rTerms` checkbox (`auth.js` бүртгэлийн submit-д шалгаж, тэмдэглээгүй бол toast + `.bad`), `post-ad.html`/`edit-ad.html`-ийн 3-р алхамд `.polnote` холбоос.
 - Theme: `document.documentElement.dataset.theme` (`light` default / `dark`), localStorage `bgz4_theme`.
 - `config.js`: `WALLET_ENABLED: false` (хэтэвч/VIP UI хаалттай; `true` болгоход нээгдэнэ).
 

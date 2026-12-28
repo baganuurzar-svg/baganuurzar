@@ -1431,3 +1431,30 @@ html[data-theme="light"] .modline{color:#4f3fb8;background:rgba(110,90,230,.07);
 html[data-theme="light"] .modnote.pending{background:rgba(210,140,10,.1);border-color:rgba(210,140,10,.4);color:#8a5a00}
 html[data-theme="light"] .modnote.revision{background:rgba(110,90,230,.08);border-color:rgba(110,90,230,.32);color:#4f3fb8}
 html[data-theme="light"] .modnote.rejected{background:rgba(190,40,30,.08);border-color:rgba(190,40,30,.32);color:#a5261c}
+
+/* ---------- 27. Үйлчилгээний нөхцөл ба зар нийтлэх журам ---------- */
+.termswrap{max-width:920px;margin:0 auto}
+.termsnote{margin:0 0 14px;padding:12px 15px;border:1px solid var(--ember-line);background:var(--ember-bg);color:var(--text-2);font-size:12.5px;line-height:1.6;--cut:10px;clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.termsnote b{color:var(--text)}
+.termsnote a,.term a{color:var(--ember-text);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.terms{display:flex;flex-direction:column;gap:12px;margin:0 0 14px}
+.term{padding:19px 22px 18px;background:linear-gradient(180deg,var(--box-a),var(--box-b));border:1px solid var(--box-line);--cut:16px;clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.term>h3{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-family:var(--font-d);font-size:16px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;line-height:1.25;color:var(--text)}
+.term .tnum{flex:none;display:inline-grid;place-items:center;min-width:30px;height:24px;padding:0 6px;font-size:12px;letter-spacing:.04em;color:#1a2740;background:linear-gradient(180deg,var(--gold),var(--gold3));--cut:6px;clip-path:polygon(0 0,calc(100% - var(--cut)) 0,100% var(--cut),100% 100%,var(--cut) 100%,0 calc(100% - var(--cut)))}
+.term p{margin:0 0 8px;font-size:13.5px;line-height:1.65;color:var(--text-2)}
+.term p:last-child{margin-bottom:0}
+.term ul{margin:6px 0 0;padding:0;list-style:none;display:grid;gap:6px}
+.term li{position:relative;padding-left:18px;font-size:13.5px;line-height:1.6;color:var(--text-2)}
+.term li::before{content:"";position:absolute;left:2px;top:.58em;width:6px;height:6px;background:var(--teal);transform:rotate(45deg)}
+@media(max-width:600px){
+  .term{padding:15px 14px 14px}
+  .term>h3{font-size:13.5px;gap:8px}
+  .term p,.term li{font-size:13px}
+}
+.termschk{align-items:flex-start;margin:2px 0 14px}
+.termschk input[type="checkbox"]{margin-top:2px}
+.termschk span{font-size:12.5px}
+.termschk a{color:var(--ember-text);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.termschk input.bad{outline:2px solid #e0554a;outline-offset:2px;border-radius:3px}
+.polnote{margin:10px 0 0;font-size:11.5px;line-height:1.55;color:var(--muted)}
+.polnote a{color:var(--ember-text);font-weight:600;text-decoration:underline;text-underline-offset:2px}

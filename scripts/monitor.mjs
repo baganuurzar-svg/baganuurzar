@@ -12,7 +12,7 @@ const PAGES = [
   "index.html", "listing.html", "search.html", "post-ad.html", "edit-ad.html",
   "my-ads.html", "favorites.html", "messages.html", "notifications.html",
   "profile.html", "login.html", "register.html", "reset-password.html",
-  "safety.html", "wallet.html", "my-shop.html", "admin.html",
+  "safety.html", "terms.html", "wallet.html", "my-shop.html", "admin.html",
 ];
 
 const results = [];
@@ -60,7 +60,7 @@ async function check(name, fn) {
   try { await fn(); } catch (e) { log(name, false, e.message || String(e)); }
 }
 
-// 1. Сайтын 17 хуудас
+// 1. Сайтын 18 хуудас
 for (const p of PAGES) {
   await check(`хуудас /${p}`, async () => {
     const r = await fetchPage(`${SITE}/${p}`);
