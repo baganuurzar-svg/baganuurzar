@@ -572,7 +572,12 @@ function flash(m){try{sessionStorage.setItem("bgz4_flash",m)}catch(e){}}
 /* "Цэнхэр тэнгэр" emblem: chamfered navy badge + sky-blue sun-disc + "Б" + sun-yellow diamond */
 let logoSeq=0;
 const logoSVG=()=>{const u=++logoSeq;return `<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><defs><radialGradient id="lgSun${u}" cx="36%" cy="28%" r="82%"><stop offset="0" stop-color="#eaf6ff"/><stop offset=".38" stop-color="#8fc9ff"/><stop offset=".72" stop-color="#3b8bff"/><stop offset="1" stop-color="#1558cc"/></radialGradient><linearGradient id="lgEdge${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9fd3ff"/><stop offset=".55" stop-color="#3b8bff"/><stop offset="1" stop-color="#103f8f"/></linearGradient><clipPath id="lgDisc${u}"><circle cx="32" cy="31" r="20"/></clipPath></defs><path d="M14 2H50L62 14V50L50 62H14L2 50V14Z" fill="#0c1e39" stroke="url(#lgEdge${u})" stroke-width="2.5"/><circle cx="32" cy="31" r="20" fill="url(#lgSun${u})"/><g clip-path="url(#lgDisc${u})"><path d="M8 46L22 44L32 46.5L42 43L56 45V56H8Z" fill="#0e2a52"/><path d="M8 49.5H24L29 47.5H43L47 49.5H56V56H8Z" fill="#081b36"/><path d="M8 38H25M41 38H56" stroke="#0e2a52" stroke-width="1.5" opacity=".5"/></g><text x="32" y="39.5" text-anchor="middle" font-family="Bahnschrift,'Segoe UI',Arial,sans-serif" font-weight="800" font-size="27" fill="#ffffff">Б</text><path d="M46 9l4 4-4 4-4-4z" fill="#ffd84d"/></svg>`};
+function updateAdminLink(){
+  const a=$("footAdmin");if(!a)return;
+  a.hidden=!(user&&user.role==="admin");
+}
 function updateAccount(){
+  updateAdminLink();
   const b=$("accountBtn");if(!b)return;
   if(user){b.innerHTML=ic("user")+'<span class="an">'+esc(user.name)+"</span>";b.href="profile.html";b.title="Профайл";}
   else{b.textContent="Нэвтрэх";b.href="login.html";b.title="Нэвтрэх";}
@@ -640,7 +645,7 @@ function renderFooter(){
       <div><a class="brand footbrand" href="index.html"><div class="logo">${logoSVG()}</div><div><b>БАГАНУУРЫН ЗАР</b><small>НЭГ ДОР · БҮХ ТӨРЛИЙН ЗАР</small></div></a></div>
       <p class="footabout"><strong>Багануурчуудын худалдаа, үйлчилгээний талбар.</strong><br>Зар, дуртай зар, хэрэглэгчийн мэдээлэл серверт аюулгүй хадгалагдана.</p>
     </div>
-    <div class="footlinks"><a href="index.html">Нүүр</a><a href="search.html">Бүх зар</a><a href="safety.html">Аюулгүй байдал</a>${WALLET_ON?'<a href="wallet.html">Хэтэвч</a>':""}<a href="post-ad.html">Зар нэмэх</a><a href="my-ads.html">Миний зарууд</a><a href="favorites.html">Дуртай</a><a href="notifications.html">Мэдэгдэл</a><a href="messages.html">Мессеж</a><a href="profile.html">Профайл</a><a href="my-shop.html">Миний дэлгүүр</a><a href="admin.html">Админ</a></div>
+    <div class="footlinks"><a href="index.html">Нүүр</a><a href="search.html">Бүх зар</a><a href="safety.html">Аюулгүй байдал</a>${WALLET_ON?'<a href="wallet.html">Хэтэвч</a>':""}<a href="post-ad.html">Зар нэмэх</a><a href="my-ads.html">Миний зарууд</a><a href="favorites.html">Дуртай</a><a href="notifications.html">Мэдэгдэл</a><a href="messages.html">Мессеж</a><a href="profile.html">Профайл</a><a href="my-shop.html">Миний дэлгүүр</a><a href="admin.html" id="footAdmin" hidden>Админ</a></div>
     <div class="footbase"><span><strong>БАГАНУУРЫН ЗАР</strong><span class="fb-dia" aria-hidden="true"></span>Багануур дүүрэг<span class="fb-dia" aria-hidden="true"></span>Цэнхэр тэнгэр</span><span>Нэг дор · Бүх төрлийн зар</span></div>
   </div></footer>`;
 }

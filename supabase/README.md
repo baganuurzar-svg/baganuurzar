@@ -317,7 +317,8 @@ drop function if exists public.guard_ad_fields();
 
 ## Үе 15 — Marketplace Admin Dashboard + RPC/RLS (`PHASE14_ADMIN.sql`) — 2026-12-29
 
-Admin хэсгийг бүхэлд нь шинэчилсэн. `supabase/PHASE14_ADMIN.sql`-ийг SQL editor-д **нэг удаа** ажиллуулна (идемпотент, дахин ажиллуулж болно), дараа нь `website/admin.html` + `assets/css/admin.css` + `assets/js/admin.js` deploy хийнэ. Бүх 18 HTML `?v=20`.
+Admin хэсгийг бүхэлд нь шинэчилсэн. `supabase/PHASE14_ADMIN.sql`-ийг SQL editor-д **нэг удаа** ажиллуулна (идемпотент, дахин ажиллуулж болно), дараа нь `website/admin.html` + `assets/css/admin.css` + `assets/js/admin.js` deploy хийнэ. Бүх 18 HTML `?v=21`.
+- **`?v=21` засвар (2026-12-29):** Footer-ийн «Админ» холбоос бүх хэрэглэгчдэд харагддаг байсныг `core.js`-д зассан — `<a href="admin.html" id="footAdmin" hidden>` бөгөөд `updateAdminLink()` нь зөвхөн `user.role === "admin"` үед харуулна (`updateAccount()`-аас дуудагдана). Хамгаалалт нь хэвээр: `admin.html` gate + RPC/RLS.
 
 - **Хүснэгтүүд:** `admin_logs` (id bigserial, actor uuid, actor_name text, action text, entity text, entity_id text, detail text, created_at) — RLS: зөвхөн админ уншина, шууд insert хийх бодлого байхгүй; бичилт зөвхөн `admin_log()` (security definer) -ээр. `app_settings` (key text pk, value text) — `moderation`='on' (default), `demo_payments`='off' (default), RLS: зөвхөн админ уншина/бичнэ (RPC-ээр).
 - **Функцууд (бүгд security definer, `public.is_admin()` шалгах; админ бус бол `raise exception 'Зөвхөн админ'` 42501):**
