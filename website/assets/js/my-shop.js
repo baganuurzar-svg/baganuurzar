@@ -76,16 +76,28 @@ async function closeShop(){
     renderShop();
   }catch(e){toast(errText(e,"Дэлгүүр хаахад алдаа гарлаа — дахин оролдоно уу"))}
 }
+function shopAdBadge(a){
+  const st=adStatus(a);
+  if(st==="pending")return '<span class="badge wait">Хяналт хүлээж байна</span>';
+  if(st==="revision")return '<span class="badge warn">Засвар шаардсан</span>';
+  if(st==="rejected")return '<span class="badge bad">Татгалзсан</span>';
+  if(st==="hidden")return '<span class="badge off">Нуугдсан</span>';
+  if(adExpired(a))return '<span class="badge off">Хугацаа дууссан</span>';
+  return isVipActive(a)?`<span class="badge">${vipTag(a)}</span>`:"";
+}
 function myShopAdRow(a){
+  const st=adStatus(a), live=adLive(a);
+  const note=(st==="revision"||st==="rejected")&&a.modNote?`<small class="modline">${st==="revision"?"Админы тайлбар: ":"Татгалзсан шалтгаан: "}${esc(a.modNote)}</small>`:"";
   return `<div class="myad">
     <img src="${esc(imgThumb(a.images?.[0]))}" alt="" onerror="${IMGERR}" loading="lazy">
-    <div class="mi"><b><a href="listing.html?id=${a.id}" style="text-decoration:none">${esc(a.title)}</a>${a.hidden?'<span class="badge off">Нуугдсан</span>':(isVipActive(a)?`<span class="badge">${vipTag(a)}</span>`:"")}</b>
+    <div class="mi"><b><a href="listing.html?id=${a.id}" style="text-decoration:none">${esc(a.title)}</a>${shopAdBadge(a)}</b>${note}
       <small>${money(a.price)} · ${esc(a.area)} · ${esc(a.sub2||a.sub||a.cat)} · ${fmtDate(a.bumpedAt||a.created)}</small></div>
     <div class="ma">
       <a class="btn btn-line" href="listing.html?id=${a.id}">Үзэх</a>
+      ${st==="revision"||st==="rejected"?`<button class="btn btn-gold" type="button" onclick="resubmitAd(${a.id})">${ic("up")} Дахин илгээх</button>`:""}
       <a class="btn btn-line" href="edit-ad.html?id=${a.id}">Засах</a>
-      <button class="btn btn-line" type="button" onclick="bumpAd(${a.id})">${ic("up")} Шинэчлэх</button>
-      <button class="btn btn-line" type="button" onclick="toggleHide(${a.id})">${a.hidden?"Дахин нийтлэх":"Нуух"}</button>
+      ${live?`<button class="btn btn-line" type="button" onclick="bumpAd(${a.id})">${ic("up")} Шинэчлэх</button>`:""}
+      ${st==="active"||st==="hidden"?`<button class="btn btn-line" type="button" onclick="toggleHide(${a.id})">${st==="hidden"?"Дахин нийтлэх":"Нуух"}</button>`:""}
       <button class="btn btn-line" type="button" onclick="removeAd(${a.id})">Устгах</button>
     </div>
   </div>`;
@@ -114,7 +126,7 @@ function renderShop(){
     return;
   }
   const items=shopItems();
-  const active=items.filter(a=>!a.hidden).length;
+  const active=items.filter(a=>adLive(a)).length;
   const totalViews=items.reduce((n,a)=>n+(a.viewsCount||0),0);
   box.innerHTML=`<div class="box shopdash">
     <div class="shopdhead">

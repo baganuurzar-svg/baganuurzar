@@ -83,7 +83,7 @@ function renderChat(){
   el.innerHTML=`<div class="chathead">
       <button type="button" class="chatback" onclick="closeConv()" aria-label="Харилцаанууд руу буцах">←</button>
       <a class="chatad" href="listing.html?id=${Number(info.ad_id)||0}">${img}
-        <span class="chatadt"><b>${esc(info.ad_title)}</b><small>${money(info.ad_price)}${info.ad_status==="hidden"?" · Нуугдсан":""}</small></span></a>
+        <span class="chatadt"><b>${esc(info.ad_title)}</b><small>${money(info.ad_price)}${info.ad_status&&info.ad_status!=="active"?" · "+(AD_ST[info.ad_status]?AD_ST[info.ad_status][0]:"Идэвхгүй"):""}</small></span></a>
       <span class="chatwith">${ic("user")} ${esc(info.other_name)}</span>
     </div>
     <div class="msgs" id="msgs" aria-live="polite"></div>

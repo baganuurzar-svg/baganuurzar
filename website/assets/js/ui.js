@@ -18,11 +18,12 @@ function payRow(t,who){
   </div>`;
 }
 function card(a,shop){
-  const on=favs.has(a.id), hid=!!a.hidden, exp=!hid&&adExpired(a), vip=isVipActive(a);
-  return `<article class="card${vip?" vip":""}${hid||exp?" hid":""}${shop?" shopcard":""}">
+  const on=favs.has(a.id), st=adStatus(a), hid=st==="hidden", exp=!hid&&adExpired(a), live=st==="active"&&!exp, vip=isVipActive(a);
+  const tag=hid?ic("ban")+" Нуугдсан":(st==="pending"?"Хяналт хүлээж байна":(st==="revision"?"Засвар шаардсан":(st==="rejected"?"Татгалзсан":(exp?ic("clock")+" Хугацаа дууссан":(vip?vipTag(a):esc(a.tag||a.cat))))));
+  return `<article class="card${vip&&live?" vip":""}${live?"":" hid"}${shop?" shopcard":""}">
     <button class="cover" type="button" onclick="openDetail(${a.id})" aria-label="${esc(a.title)} — дэлгэрэнгүй"></button>
     <div class="photo"><img src="${esc(imgCard(a.images?.[0]))}" alt="${esc(a.title)}" loading="lazy" onerror="${IMGERR}">
-      <span class="tag">${hid?ic("ban")+" Нуугдсан":(exp?ic("clock")+" Хугацаа дууссан":(vip?vipTag(a):esc(a.tag||a.cat)))}</span>
+      <span class="tag">${tag}</span>
       <button class="fav${on?" on":""}" type="button" onclick="toggleFav(${a.id})" aria-label="Хадгалах" aria-pressed="${on}">${on?"♥":"♡"}</button></div>
     <div class="body"><h3>${esc(a.title)}</h3><div class="price">${money(a.price)}</div>
       <div class="meta"><span>${ic("pin")} ${esc(a.area)}</span><span${shop?' class="shopmeta"':""}>${shop?ic("store")+" "+esc(shop):esc(a.sub2||a.sub||a.cat)}</span></div></div></article>`;
@@ -49,7 +50,7 @@ async function toggleFav(id){
 function shops(){
   const map=new Map();
   ads.forEach(a=>{
-    if(a.hidden||adExpired(a))return;
+    if(!adLive(a))return;
     const k=shopKeyOf(a);
     let sh=map.get(k);
     if(!sh){sh={key:k,phone:normPhone(a.phone),seller:"",own:false,items:[]};map.set(k,sh)}
@@ -96,32 +97,36 @@ function attrChips(a){
   return defs.filter(([k])=>at[k]).map(([k,l])=>`<span>${esc(l)}: ${esc(at[k])}</span>`).join("");
 }
 function similar(a){
-  return ads.filter(x=>!x.hidden&&!adExpired(x)&&x.id!==a.id&&x.cat===a.cat)
+  return ads.filter(x=>adLive(x)&&x.id!==a.id&&x.cat===a.cat)
     .sort((x,y)=>(Number(y.sub===a.sub)-Number(x.sub===a.sub))||NEW_CMP(x,y))
     .slice(0,3);
 }
 function detailHTML(a){
   const imgs=a.images||[], mine=a.owner===me, v=a.viewsCount||0, sim=similar(a), vip=isVipActive(a), pv=paidVipActive(a);
-  const exp=adExpired(a), soon=adRenewSoon(a);
+  const exp=adExpired(a), soon=adRenewSoon(a), st=adStatus(a), live=st==="active"&&!exp, note=a.modNote||"";
+  const banner=st==="pending"?"Энэ зар админы хяналтыг хүлээж байна. Батлагдсаны дараа нийтэд харагдана.":(st==="revision"?"Админ засвар шаардсан"+(note?": "+note:""):(st==="rejected"?"Админ татгалзсан"+(note?": "+note:""):(st==="hidden"?"Энэ зар нуугдсан байна.":"")));
   const act=[`<button class="btn btn-gold" type="button" data-tel="${esc(tel(a.phone))}" data-ph="${esc(a.phone)}" onclick="revealPhone(this)">${ic("phone")} Дугаар харах</button>`,
     `<button class="btn btn-line" type="button" onclick="shareAd(${a.id})">${ic("link")} Хуваалцах</button>`];
   if(mine){
-    if(!a.hidden&&(exp||soon))act.push(`<button class="btn btn-gold" type="button" onclick="renewAd(${a.id})">${ic("up")} ${exp?"Сунгах":"Хугацаа сунгах"} (${AD_DAYS} хоног)</button>`);
-    if(!a.hidden&&!exp)act.push(`<button class="btn btn-line" type="button" onclick="bumpAd(${a.id})">${ic("up")} Шинэчлэх</button>`);
-    if(!a.hidden&&!exp&&walletOpen())act.push(`<a class="btn btn-line" href="wallet.html?ad=${a.id}">⭐ ${pv?"VIP сунгах":"VIP болгох"}</a>`);
-    act.push(`<a class="btn btn-line" href="edit-ad.html?id=${a.id}">Засах</a>`,
-      `<button class="btn btn-line" type="button" onclick="toggleHide(${a.id})">${a.hidden?"Дахин нийтлэх":"Нуух"}</button>`,
-      `<button class="btn btn-line" type="button" onclick="removeAd(${a.id})">Устгах</button>`);
+    if(st==="revision"||st==="rejected")act.push(`<button class="btn btn-gold" type="button" onclick="resubmitAd(${a.id})">${ic("up")} Дахин хяналтад илгээх</button>`);
+    if(st==="active"&&(exp||soon))act.push(`<button class="btn btn-gold" type="button" onclick="renewAd(${a.id})">${ic("up")} ${exp?"Сунгах":"Хугацаа сунгах"} (${AD_DAYS} хоног)</button>`);
+    if(st==="active"&&!exp)act.push(`<button class="btn btn-line" type="button" onclick="bumpAd(${a.id})">${ic("up")} Шинэчлэх</button>`);
+    if(st==="active"&&!exp&&walletOpen())act.push(`<a class="btn btn-line" href="wallet.html?ad=${a.id}">⭐ ${pv?"VIP сунгах":"VIP болгох"}</a>`);
+    act.push(`<a class="btn btn-line" href="edit-ad.html?id=${a.id}">Засах</a>`);
+    if(st==="active"||st==="hidden")act.push(`<button class="btn btn-line" type="button" onclick="toggleHide(${a.id})">${st==="hidden"?"Дахин нийтлэх":"Нуух"}</button>`);
+    act.push(`<button class="btn btn-line" type="button" onclick="removeAd(${a.id})">Устгах</button>`);
   }else{
     if(a.owner)act.push(`<button class="btn btn-line" type="button" onclick="messageAd(${a.id})">${ic("msg")} Мессеж бичих</button>`);
     const rep=!!reports[a.id];
     act.push(`<button class="btn btn-line" type="button" onclick="reportAd(${a.id})"${rep?" disabled":""}>${rep?ic("check")+" Мэдээлсэн":ic("alert")+" Гомдоллох"}</button>`);
   }
   const when=a.bumpedAt&&a.bumpedAt!==a.created?"Шинэчилсэн: "+fmtDate(a.bumpedAt):"Нэмсэн: "+fmtDate(a.created);
-  return `${imgs.length?`<img class="dmain" id="dMain" src="${esc(imgBig(imgs[0]))}" alt="${esc(a.title)}" onerror="${IMGERR}">`:""}
+  const stTag=st==="active"?"":`<span>${ic("ban")} ${(AD_ST[st]||["—"])[0]}</span>`;
+  return `${banner?`<div class="modnote ${esc(st)}">${esc(banner)}</div>`:""}
+    ${imgs.length?`<img class="dmain" id="dMain" src="${esc(imgBig(imgs[0]))}" alt="${esc(a.title)}" onerror="${IMGERR}">`:""}
     ${imgs.length>1?`<div class="thumbs">${imgs.map((s,i)=>`<img src="${esc(imgThumb(s))}" data-s="${esc(s)}" class="${i?"":"on"}" onclick="pick(this)" alt="Зураг ${i+1}" onerror="${IMGERR}">`).join("")}</div>`:""}
     <div class="price" style="margin-top:12px">${money(a.price)}</div>
-    <div class="dmeta"><span>${ic("pin")} ${esc(a.area)}</span><span>${esc(a.cat)}</span>${a.sub?`<span>${esc(a.sub)}</span>`:""}${a.sub2?`<span>${esc(a.sub2)}</span>`:""}${attrChips(a)}${vip?`<span>${vipTag(a)}${a.vipUntil?" · "+vipLeftTxt(a.vipUntil):""}</span>`:""}<span>${ic("eye")} ${v} удаа үзсэн</span>${a.created?`<span>${ic("clock")} ${when}</span>`:""}${a.hidden?`<span>${ic("ban")} Нуугдсан</span>`:""}${mine&&a.expiresAt?`<span${exp?' class="expm"':""}>${ic("clock")} ${exp?"Хугацаа дууссан ("+fmtDate(a.expiresAt)+")":"Хугацаа: "+fmtDate(a.expiresAt)+" хүртэл"}</span>`:""}${a.seller?`<span>${ic("store")} <a href="search.html?svc=shop&shop=${encodeURIComponent(shopKeyOf(a))}" title="Дэлгүүрийн барааг үзэх">${esc(a.seller)}</a></span>`:""}</div>
+    <div class="dmeta"><span>${ic("pin")} ${esc(a.area)}</span><span>${esc(a.cat)}</span>${a.sub?`<span>${esc(a.sub)}</span>`:""}${a.sub2?`<span>${esc(a.sub2)}</span>`:""}${attrChips(a)}${vip&&live?`<span>${vipTag(a)}${a.vipUntil?" · "+vipLeftTxt(a.vipUntil):""}</span>`:""}<span>${ic("eye")} ${v} удаа үзсэн</span>${a.created?`<span>${ic("clock")} ${when}</span>`:""}${stTag}${mine&&a.expiresAt?`<span${exp?' class="expm"':""}>${ic("clock")} ${exp?"Хугацаа дууссан ("+fmtDate(a.expiresAt)+")":"Хугацаа: "+fmtDate(a.expiresAt)+" хүртэл"}</span>`:""}${a.seller?`<span>${ic("store")} <a href="search.html?svc=shop&shop=${encodeURIComponent(shopKeyOf(a))}" title="Дэлгүүрийн барааг үзэх">${esc(a.seller)}</a></span>`:""}</div>
     <p class="ddesc">${esc(a.desc||"Дэлгэрэнгүй мэдээлэл оруулаагүй байна.")}</p>
     <div class="acts">${act.join("")}</div>
     ${sim.length?`<div class="simwrap"><div class="pvlabel" style="margin-top:18px">Төстэй зарууд</div><div class="simlist">${sim.map(x=>`<button class="sim" type="button" onclick="openDetail(${x.id})"><img src="${esc(imgThumb(x.images?.[0]))}" alt="" onerror="${IMGERR}"><span class="simt"><b>${esc(x.title)}</b><span class="price">${money(x.price)}</span><small>${ic("pin")} ${esc(x.area)}</small></span></button>`).join("")}</div></div>`:""}`;
@@ -176,6 +181,7 @@ let bumping=false;
 async function bumpAd(id){
   if(bumping)return;
   const a=ads.find(x=>x.id===id); if(!a||a.owner!==me){toast("Энэ зарыг шинэчлэх эрхгүй");return}
+  if(!adLive(a)){toast("Зөвхөн идэвхтэй зарыг шинэчилнэ");return}
   const now=Date.now(), last=a.bumpedAt||a.created||0;
   if(now-last<BUMP_MS){
     const h=Math.ceil((BUMP_MS-(now-last))/3600000);
@@ -197,6 +203,7 @@ let renewing=false;
 async function renewAd(id){
   if(renewing)return;
   const a=ads.find(x=>x.id===id); if(!a||a.owner!==me){toast("Энэ зарыг сунгах эрхгүй");return}
+  if(adStatus(a)!=="active"){toast("Зөвхөн идэвхтэй зарын хугацааг сунгана");return}
   renewing=true;
   try{
     const {data,error}=await SB.rpc("renew_ad",{p_ad:a.id});
@@ -212,6 +219,8 @@ let hidingAd=false;
 async function toggleHide(id){
   if(hidingAd)return;
   const a=ads.find(x=>x.id===id); if(!a||a.owner!==me){toast("Энэ зарыг өөрчлөх эрхгүй");return}
+  const st=adStatus(a);
+  if(st!=="active"&&st!=="hidden"){toast("Энэ зарын төлөвийг өөрчлөх боломжгүй");return}
   hidingAd=true;
   try{
     const {data,error}=await SB.rpc("set_ad_status",{p_ad:a.id,p_hidden:!a.hidden});
@@ -222,6 +231,21 @@ async function toggleHide(id){
     toast(a.hidden?"Зар нуугдлаа. «Миний зарууд»-аас дахин нийтлэх боломжтой":"Зар дахин нийтлэгдлээ");
   }catch(e){toast(errText(e,"Хадгалахад алдаа гарлаа — дахин оролдоно уу"))}
   finally{hidingAd=false}
+}
+let resubmitting=false;
+async function resubmitAd(id){
+  if(resubmitting)return;
+  const a=ads.find(x=>x.id===id); if(!a||a.owner!==me){toast("Энэ зарыг дахин илгээх эрхгүй");return}
+  resubmitting=true;
+  try{
+    const {data,error}=await SB.rpc("resubmit_ad",{p_ad:a.id});
+    if(error)throw error;
+    applyRow(a,data);
+    await notify("«"+a.title+"» зарыг дахин хяналтад илгээлээ");
+    onDataChange();
+    toast("Зар дахин хяналтад илгээгдлээ. Админ баталгаажуулсны дараа нийтлэгдэнэ");
+  }catch(e){toast(errText(e,"Илгээхэд алдаа гарлаа — дахин оролдоно уу"))}
+  finally{resubmitting=false}
 }
 let removing=false;
 async function removeAd(id){

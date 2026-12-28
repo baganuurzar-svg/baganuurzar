@@ -328,7 +328,7 @@ function rowToAd(r){
   return {id:Number(r.id),owner:r.owner||null,title:r.title,desc:r.description||"",price:Number(r.price)||0,
     cat:r.category,sub:r.subcategory||"",sub2:r.sub2||"",area:r.area,phone:r.phone,seller:r.seller||"",
     attrs:r.attrs&&typeof r.attrs==="object"?r.attrs:{},images:Array.isArray(r.images)?r.images:[],tag:r.tag||"Шинэ",
-    hidden:r.status==="hidden",vip:!!r.is_vip,vipUntil:r.vip_until?Date.parse(r.vip_until):null,vipPlan:r.vip_plan||null,vipSince:r.vip_since?Date.parse(r.vip_since):null,
+    hidden:r.status==="hidden",status:r.status||"active",modNote:r.moderation_note||"",moderatedAt:r.moderated_at?Date.parse(r.moderated_at):null,moderatedBy:r.moderated_by||null,vip:!!r.is_vip,vipUntil:r.vip_until?Date.parse(r.vip_until):null,vipPlan:r.vip_plan||null,vipSince:r.vip_since?Date.parse(r.vip_since):null,
     feat:!!r.is_featured,featAt:r.featured_at?Date.parse(r.featured_at):null,viewsCount:Number(r.views_count)||0,
     created:r.created_at?Date.parse(r.created_at):0,bumpedAt:r.bumped_at?Date.parse(r.bumped_at):(r.created_at?Date.parse(r.created_at):0),
     expiresAt:r.expires_at?Date.parse(r.expires_at):0};
@@ -382,6 +382,24 @@ async function loadCategories(){
     CATS.length=0; CATS.push(...cats);
     Object.keys(SUBS).forEach(k=>delete SUBS[k]); Object.assign(SUBS,subs);
     Object.keys(SUBS2).forEach(k=>delete SUBS2[k]); Object.assign(SUBS2,subs2);
+  }catch(e){}
+}
+async function loadAreas(){
+  if(!SB)return;
+  try{
+    const {data,error}=await SB.rpc("get_areas",{});
+    if(error||!Array.isArray(data))return;
+    const arr=data.map(x=>String(x||"").trim()).filter(Boolean);
+    if(arr.length){AREAS.length=0;AREAS.push(...arr)}
+  }catch(e){}
+}
+async function loadVipPlans(){
+  if(!SB)return;
+  try{
+    const {data,error}=await SB.from("vip_plans").select("id,days,price,label,tag,sort").order("sort",{ascending:true});
+    if(error||!Array.isArray(data))return;
+    const list=data.filter(p=>p&&p.id&&Number(p.days)>0).map(p=>({id:String(p.id),days:Number(p.days),price:Number(p.price)||0,label:String(p.label||""),tag:String(p.tag||"")}));
+    if(list.length){VIP_PLANS.length=0;VIP_PLANS.push(...list)}
   }catch(e){}
 }
 async function loadAds(){
@@ -454,6 +472,9 @@ const NEW_CMP=(a,b)=>Number(isVipActive(b))-Number(isVipActive(a))||(((b.bumpedA
 /* Зар 30 хоног идэвхтэй; хугацаа дууссан зарыг сервер (RLS) зөвхөн эзэнд нь харуулна */
 const AD_DAYS=30, RENEW_SOON_DAYS=3;
 const adExpired=a=>!!(a&&a.expiresAt&&a.expiresAt<=Date.now());
+const AD_ST={active:["Идэвхтэй","ok"],pending:["Хяналт хүлээж байна","wait"],revision:["Засвар шаардсан","warn"],rejected:["Татгалзсан","bad"],hidden:["Нуугдсан","off"]};
+const adStatus=a=>(a&&a.status)||"active";
+const adLive=a=>adStatus(a)==="active"&&!adExpired(a);
 const adDaysLeft=a=>a&&a.expiresAt?Math.max(0,Math.ceil((a.expiresAt-Date.now())/86400000)):0;
 const adRenewSoon=a=>!!(a&&!adExpired(a)&&a.expiresAt&&adDaysLeft(a)<=RENEW_SOON_DAYS);
 function vipLeftTxt(until){
@@ -750,7 +771,7 @@ async function boot(active){
   setTheme(savedTheme||"light");
   if(await applyAuthHash())return;
   await loadSession();
-  await Promise.all([loadAds(), loadUserData(), loadCategories()]);
+  await Promise.all([loadAds(), loadUserData(), loadCategories(), loadAreas(), loadVipPlans()]);
   await initDraft();
   updateAccount(); updateFavCount(); updateNotifCount(); updateMsgCount();
   let fl=null;

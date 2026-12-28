@@ -1411,3 +1411,23 @@ html[data-theme="light"] .dmeta span.expm{color:#b3261e;border-color:rgba(179,38
 .cap{display:flex;justify-content:center;margin:2px 0 12px;min-height:65px}
 .cap:empty{min-height:0}
 @media(max-width:380px){.cap{transform:scale(.82)}}
+
+/* ---- Moderation status badges & notes (admin moderation flow) ---- */
+.badge.ok{background:rgba(34,160,90,.2);color:#7fe3a8;border-color:rgba(52,190,116,.5)}
+.badge.wait{background:rgba(230,160,20,.18);color:#ffd166;border-color:rgba(240,175,50,.5)}
+.badge.warn{background:rgba(139,124,246,.2);color:#c9bfff;border-color:rgba(150,135,255,.52)}
+.badge.bad{background:rgba(200,60,50,.2);color:#ff9c8f;border-color:rgba(224,92,92,.52)}
+html[data-theme="light"] .badge.ok{background:rgba(22,150,80,.1);color:#146c3b;border-color:rgba(22,150,80,.38)}
+html[data-theme="light"] .badge.wait{background:rgba(210,140,10,.12);color:#8a5a00;border-color:rgba(210,140,10,.4)}
+html[data-theme="light"] .badge.warn{background:rgba(110,90,230,.1);color:#4f3fb8;border-color:rgba(110,90,230,.36)}
+html[data-theme="light"] .badge.bad{background:rgba(190,40,30,.09);color:#a5261c;border-color:rgba(190,40,30,.36)}
+.modline{display:block;margin:2px 0 3px;font-size:12px;line-height:1.5;color:#c9bfff;background:rgba(139,124,246,.12);border:1px solid rgba(150,135,255,.32);border-radius:8px;padding:4px 8px;overflow-wrap:anywhere}
+html[data-theme="light"] .modline{color:#4f3fb8;background:rgba(110,90,230,.07);border-color:rgba(110,90,230,.26)}
+.modnote{margin:0 0 12px;padding:10px 13px;border-radius:12px;font-size:13px;line-height:1.55;font-weight:600;border:1px solid var(--line2);background:var(--box-b);color:var(--text-2);overflow-wrap:anywhere}
+.modnote.pending{background:rgba(230,160,20,.15);border-color:rgba(240,175,50,.45);color:#ffd166}
+.modnote.revision{background:rgba(139,124,246,.15);border-color:rgba(150,135,255,.45);color:#c9bfff}
+.modnote.rejected{background:rgba(200,60,50,.16);border-color:rgba(224,92,92,.48);color:#ff9c8f}
+.modnote.hidden{background:var(--btn-line-bg);border-color:var(--line2);color:var(--text-2)}
+html[data-theme="light"] .modnote.pending{background:rgba(210,140,10,.1);border-color:rgba(210,140,10,.4);color:#8a5a00}
+html[data-theme="light"] .modnote.revision{background:rgba(110,90,230,.08);border-color:rgba(110,90,230,.32);color:#4f3fb8}
+html[data-theme="light"] .modnote.rejected{background:rgba(190,40,30,.08);border-color:rgba(190,40,30,.32);color:#a5261c}

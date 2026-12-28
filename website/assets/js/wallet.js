@@ -2,7 +2,7 @@
 let selPlan="d7", selAd="", topAmt="", topMethod="qpay", buyLock=false;
 window.onDataChange=()=>renderWallet();
 window.onWalletChange=()=>renderWallet();
-const minePromotable=()=>ads.filter(a=>a.owner===me&&!a.hidden&&!adExpired(a)).sort(NEW_CMP);
+const minePromotable=()=>ads.filter(a=>a.owner===me&&adLive(a)).sort(NEW_CMP);
 const walletNext=()=>"wallet.html"+(selAd?"?ad="+encodeURIComponent(selAd):"");
 const SAFE_NOTE=`<p class="walletnote safenote">${ic("alert")}<span>Төлбөр хийхээсээ өмнө <a href="safety.html">аюулгүй байдлын заавар</a>-ыг уншина уу. Манай ажилтан картын мэдээлэл, нууц код хэзээ ч асуухгүй.</span></p>`;
 function renderWalletMain(){
@@ -102,7 +102,7 @@ function goTopup(e){
   if(wb)setTimeout(()=>{wb.classList.remove("flash");void wb.offsetWidth;wb.classList.add("flash")},400);
 }
 function renderActive(){
-  const V=ads.filter(a=>!a.hidden&&!adExpired(a)&&isVipActive(a)).sort(NEW_CMP);
+  const V=ads.filter(a=>adLive(a)&&isVipActive(a)).sort(NEW_CMP);
   $("vipActiveCount").textContent=V.length+" зар";
   $("vipActive").innerHTML=V.length?V.map(vipCard).join(""):`<div class="vipempty"><b>Одоогоор VIP зар алга.</b><span>Нэгдүгээр VIP зар болоорой.</span><a class="btn btn-gold" href="wallet.html#vipBuySec">⭐ VIP зар болгох</a></div>`;
 }
@@ -173,7 +173,7 @@ async function buyVip(){
   if(buyLock)return;
   if(!user){toast("Эхлээд нэвтэрнэ үү");return}
   const p=vipPlan(selPlan), a=ads.find(x=>String(x.id)===String(selAd));
-  if(!p||!a||a.owner!==me||a.hidden||adExpired(a)){toast("Багц болон зарах зараа сонгоно уу");return}
+  if(!p||!a||a.owner!==me||!adLive(a)){toast("Багц болон зарах зараа сонгоно уу");return}
   const w=loadWallet();
   if(w.balance<p.price){
     toast("Хэтэвчинд "+money(p.price-w.balance)+" дутуу байна. Хэтэвчээ цэнэглэнэ үү");

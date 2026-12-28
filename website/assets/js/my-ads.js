@@ -12,16 +12,21 @@ function renderMyAds(){
     box.innerHTML=`<div class="empty">Та одоогоор зар оруулаагүй байна.<br><br><a class="btn btn-gold" href="post-ad.html">＋ Зар нэмэх</a></div>`;
     return;
   }
-  box.innerHTML=mine.map(a=>{const vip=isVipActive(a), pv=paidVipActive(a), exp=adExpired(a), soon=adRenewSoon(a);return `<div class="myad">
+  box.innerHTML=mine.map(a=>{
+    const st=adStatus(a), vip=isVipActive(a), pv=paidVipActive(a), exp=adExpired(a), soon=adRenewSoon(a), live=st==="active";
+    const badge=st==="pending"?'<span class="badge wait">Хяналт хүлээж байна</span>':(st==="revision"?'<span class="badge warn">Засвар шаардсан</span>':(st==="rejected"?'<span class="badge bad">Татгалзсан</span>':(st==="hidden"?'<span class="badge off">Нуугдсан</span>':(exp?'<span class="badge off">Хугацаа дууссан</span>':(soon?'<span class="badge off">'+adDaysLeft(a)+' хоног үлдсэн</span>':(vip?`<span class="badge">${vipTag(a)}</span>`:(a.vip?'<span class="badge off">VIP дууссан</span>':"")))))));
+    const note=(st==="revision"||st==="rejected")&&a.modNote?`<small class="modline">${st==="revision"?"Админы тайлбар: ":"Татгалзсан шалтгаан: "}${esc(a.modNote)}</small>`:"";
+    return `<div class="myad">
     <img src="${esc(imgThumb(a.images?.[0]))}" alt="" onerror="${IMGERR}" loading="lazy">
-    <div class="mi"><b><a href="listing.html?id=${a.id}" style="text-decoration:none">${esc(a.title)}</a>${a.hidden?'<span class="badge off">Нуугдсан</span>':(exp?'<span class="badge off">Хугацаа дууссан</span>':(soon?'<span class="badge off">'+adDaysLeft(a)+' хоног үлдсэн</span>':(vip?`<span class="badge">${vipTag(a)}</span>`:(a.vip?'<span class="badge off">VIP дууссан</span>':""))))}</b>
+    <div class="mi"><b><a href="listing.html?id=${a.id}" style="text-decoration:none">${esc(a.title)}</a>${badge}</b>${note}
       <small>${money(a.price)} · ${esc(a.area)} · ${esc(a.sub2||a.sub||a.cat)} · ${fmtDate(a.bumpedAt||a.created)}${a.expiresAt?" · "+(exp?"Хугацаа дууссан: "+fmtDate(a.expiresAt):"Дуусах: "+fmtDate(a.expiresAt)):""}${pv&&a.vipUntil?" · VIP: "+vipLeftTxt(a.vipUntil):""}</small></div>
     <div class="ma">
       <a class="btn btn-line" href="listing.html?id=${a.id}">Үзэх</a>
-      ${a.hidden||exp||!walletOpen()?"":`<a class="btn btn-line vipact" href="wallet.html?ad=${a.id}">⭐ ${pv?"VIP сунгах":"VIP болгох"}</a>`}
+      ${st==="revision"||st==="rejected"?`<button class="btn btn-gold" type="button" onclick="resubmitAd(${a.id})">${ic("up")} Дахин илгээх</button>`:""}
+      ${!live||exp||!walletOpen()?"":`<a class="btn btn-line vipact" href="wallet.html?ad=${a.id}">⭐ ${pv?"VIP сунгах":"VIP болгох"}</a>`}
       <a class="btn btn-line" href="edit-ad.html?id=${a.id}">Засах</a>
-      ${a.hidden?"":(exp||soon?`<button class="btn btn-gold" type="button" onclick="renewAd(${a.id})">${ic("up")} Сунгах</button>`:`<button class="btn btn-line" type="button" onclick="bumpAd(${a.id})">${ic("up")} Шинэчлэх</button>`)}
-      <button class="btn btn-line" type="button" onclick="toggleHide(${a.id})">${a.hidden?"Дахин нийтлэх":"Нуух"}</button>
+      ${live?(exp||soon?`<button class="btn btn-gold" type="button" onclick="renewAd(${a.id})">${ic("up")} Сунгах</button>`:`<button class="btn btn-line" type="button" onclick="bumpAd(${a.id})">${ic("up")} Шинэчлэх</button>`):""}
+      ${st==="active"||st==="hidden"?`<button class="btn btn-line" type="button" onclick="toggleHide(${a.id})">${st==="hidden"?"Дахин нийтлэх":"Нуух"}</button>`:""}
       <button class="btn btn-line" type="button" onclick="removeAd(${a.id})">Устгах</button>
     </div>
   </div>`}).join("");

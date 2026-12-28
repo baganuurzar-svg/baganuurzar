@@ -249,6 +249,14 @@ function initEditForm(){
 }
 $("fC").innerHTML='<option value="">Сонгох</option>'+CATS.map(c=>`<option>${c[0]}</option>`).join("");
 $("fA").innerHTML=AREAS.map(a=>`<option>${a}</option>`).join("");
+function refillFormOptions(){
+  const c=$("fC"), a=$("fA"), cv=c.value, av=a.value;
+  c.innerHTML='<option value="">Сонгох</option>'+CATS.map(x=>`<option>${esc(x[0])}</option>`).join("");
+  a.innerHTML=AREAS.map(x=>`<option>${esc(x)}</option>`).join("");
+  if(cv&&CATS.some(x=>x[0]===cv))c.value=cv;
+  if(av&&AREAS.includes(av))a.value=av;
+  else if(av&&av!==a.value){const o=document.createElement("option");o.textContent=av;o.value=av;a.appendChild(o);a.value=av}
+}
 function fillSub2(sub,sel){
   const s=$("fS2"), list=sub?sub2Of($("fC").value,sub):[];
   if(!list.length){s.innerHTML='<option value="">Дэд төрөл</option>';s.disabled=true;return}
@@ -309,25 +317,28 @@ $("adForm").addEventListener("submit",async e=>{
     if(wasEdit){
       const target=ads.find(x=>x.id===editId);
       if(!target){lastSubmit=0;toast("Зар олдсонгүй");return}
-      const {data:row,error}=await SB.from("ads").update(payload).eq("id",editId).select().single();
+      const resubmit=adStatus(target)==="revision"||adStatus(target)==="rejected";
+      const body=resubmit?{...payload,status:"pending"}:payload;
+      const {data:row,error}=await SB.from("ads").update(body).eq("id",editId).select().single();
       if(error)throw error;
       applyRow(target,row);
-      await notify("«"+data.title+"» зарыг засварлав");
+      await notify(resubmit?("«"+data.title+"» зарыг засварлаж, дахин хяналтад илгээлээ"):("«"+data.title+"» зарыг засварлав"));
       formDirty=false;
-      flash("Зар шинэчлэгдлээ");
+      flash(resubmit?"Зар засварлагдаж, дахин хяналтад илгээгдлээ":"Зар шинэчлэгдлээ");
       location.href="listing.html?id="+editId;
     }else{
       const {data:row,error}=await SB.from("ads").insert({...payload,tag:"Шинэ"}).select().single();
       if(error)throw error;
-      ads.unshift(rowToAd(row));
+      const na=rowToAd(row); ads.unshift(na);
       dropDraft(); clearTimeout(draftT); draftT=null;
-      await notify("Шинэ зар нийтлэгдлээ: «"+data.title+"»");
+      const pend=adStatus(na)==="pending";
+      await notify(pend?("Шинэ зар хяналтад илгээгдлээ: «"+data.title+"»"):("Шинэ зар нийтлэгдлээ: «"+data.title+"»"));
       formDirty=false;
       if(shopFlow&&myShop){
-        flash("Бараа «"+myShop.name+"» дэлгүүрт нэмэгдлээ");
+        flash(pend?("Бараа «"+myShop.name+"» дэлгүүрт нэмэгдэж, хяналтад илгээгдлээ"):("Бараа «"+myShop.name+"» дэлгүүрт нэмэгдлээ"));
         location.href="search.html?svc=shop&shop="+encodeURIComponent(myShopKey());
       }else{
-        flash("Таны зар амжилттай нийтлэгдлээ");
+        flash(pend?"Таны зар хяналтад илгээгдлээ. Админ баталгаажуулсны дараа нийтлэгдэнэ":"Таны зар амжилттай нийтлэгдлээ");
         location.href="index.html";
       }
     }
@@ -346,6 +357,7 @@ boot(document.body.dataset.form==="edit"?"edit":"post").then(()=>{
     w.innerHTML=`<div class="empty">Зар оруулахын тулд эхлээд нэвтэрнэ үү.<br><br><a class="btn btn-gold" href="login.html?next=${encodeURIComponent(currentPage())}">Нэвтрэх</a> <a class="btn btn-line" href="register.html?next=${encodeURIComponent(currentPage())}">Бүртгүүлэх</a></div>`;
     return;
   }
+  refillFormOptions();
   if(document.body.dataset.form==="edit")initEditForm();
   else initPostForm();
 });

@@ -12,7 +12,7 @@ function renderProfile(){
   box.innerHTML=`<div class="box">
     <div class="stats2">
       <div class="stat2"><b>${mine.length}</b><small>Нийт зар</small></div>
-      <div class="stat2"><b>${mine.filter(a=>!a.hidden&&!adExpired(a)).length}</b><small>Идэвхтэй зар</small></div>
+      <div class="stat2"><b>${mine.filter(a=>adLive(a)).length}</b><small>Идэвхтэй зар</small></div>
       <div class="stat2"><b>${favs.size}</b><small>Хадгалсан зар</small></div>
       <div class="stat2"><b>${notifList().length}</b><small>Мэдэгдэл</small></div>
     </div>

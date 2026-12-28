@@ -4,7 +4,7 @@ function list(){
   const q=($("q")?.value||"").trim().toLowerCase(), area=$("area")?.value||"";
   const pmin=($("pMin")?.value||"").trim(), pmax=($("pMax")?.value||"").trim(), hasMin=pmin!=="", hasMax=pmax!=="", oi=!!$("onlyImg")?.checked;
   const svc=svcCur&&svcCur!=="shop"?SVC[svcCur]:null;
-  let L=ads.filter(a=>(sort==="mine"||(!a.hidden&&!adExpired(a)))
+  let L=ads.filter(a=>(sort==="mine"||adLive(a))
     &&(svcCur==="shop"?(!shopKey||shopKeyOf(a)===shopKey):(svc?(svc.cats?svc.cats.includes(a.cat):(a.cat===svc.cat&&svc.subs.includes(a.sub))):(cur==="Бүгд"||a.cat===cur)))
     &&(!subCur||(a.sub||"")===subCur)
     &&(!sub2Cur||(a.sub2||"")===sub2Cur)
@@ -102,7 +102,7 @@ function renderSubPanel(){
   el.hidden=!on;
   if(!on){el.innerHTML="";return}
   const ci=CATS.find(c=>c[0]===cur), ico=ci?ci[1]:"📦";
-  const vis=ads.filter(a=>!a.hidden&&!adExpired(a)&&a.cat===cur);
+  const vis=ads.filter(a=>adLive(a)&&a.cat===cur);
   const cnt=s=>vis.filter(a=>(a.sub||"")===s).length;
   const subs=SUBS[cur]||[];
   let sub2HTML="";
