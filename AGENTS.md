@@ -1,0 +1,100 @@
+# AGENTS.md — БАГАНУУРЫН ЗАР (baganuurzar.ub.mn)
+
+Энэ файл нь энэ repo дээр ажиллах **AI агент / хөгжүүлэгчид зориулсан гарын авлага**. Аливаа өөрчлөлт хийхээсээ өмнө бүтнээр уншина уу.
+
+## 1. Төслийн товч
+
+- **Сайт:** Багануур дүүргийн орон нутгийн зарын платформ — https://baganuurzar.ub.mn (+ `www`)
+- **Хостинг:** Firebase Hosting, project `baganuurzar-22851` (`firebase.json`: public = `website/`)
+- **Backend:** Supabase project ref `qwcdxcgxdhpaaazfouja` (PostgreSQL + Auth + RLS + RPC)
+- **Зураг:** Cloudinary cloud `vofp1gaj`, unsigned preset `baganuur_ads`, folder `baganuur/ads`
+- **Имэйл:** Resend SMTP (`noreply@baganuurzar.ub.mn`), DNS Datacom
+- **CAPTCHA:** Cloudflare Turnstile (Supabase Auth captcha ON)
+- **GitHub:** `baganuurzar-svg/baganuurzar` (public), үндсэн салбар `main`
+- **Автомат хяналт:** `.github/workflows/monitor.yml` + `scripts/monitor.mjs` (15 мин тутам, 31 шалгалт; алдаа гарвал `monitor` label-тэй issue)
+
+## 2. Бүтэц
+
+| Зам | Агуулга |
+|---|---|
+| `website/` | Статик сайт: 18 HTML (`index, search, listing, post-ad, edit-ad, my-ads, favorites, messages, my-shop, notifications, profile, wallet, login, register, reset-password, safety, admin, 404`), `assets/css/style.css`, `assets/css/admin.css`, `assets/js/*.js`, `assets/js/config.js` |
+| `website/assets/js/core.js` | Нийтлэг цөм: session/профайл (`user`, `me`), зар (`ads`), категори/байршил, header/footer (`renderHeader`, `renderFooter`), theme (`bgz4_theme`), toast/flash |
+| `website/assets/js/ui.js`, `home.js`, `browse.js`, `ad-form.js`, `my-ads.js`, `wallet.js`, `messages.js`, `my-shop.js`, `profile.js`, `notifications.js`, `favorites.js`, `listing.js`, `search.js`, `auth.js`, `reset.js` | Хуудас бүрийн логик |
+| `website/assets/js/admin.js` + `admin.html` + `assets/css/admin.css` | Marketplace Admin Dashboard — `ADX` namespace, 11 хэсэг, hash routing (`#dash`, `#mod`, `#ads`, …) |
+| `supabase/PHASE*.sql` | DB үе шатны SQL (idempotent, дарааллаар нь Supabase SQL editor-д ажиллуулна). Хамгийн сүүлийнх: `PHASE14_ADMIN.sql` |
+| `supabase/README.md` | Үе 1–15-ын SQL/RPC/RLS/тохиргооны тайлбар |
+| `SHILJILTIIN_TOLOVLOGOO.md` | Бүх ажлын түүх, шийдвэр, live туршилтын бүртгэл (§1–§18) |
+| `scripts/monitor.mjs` | Хяналтын скрипт |
+
+## 3. Алтан дүрмүүд (заавал)
+
+1. **Copyright:** unegui.mn болон бусад сайтын код, CSS, зураг, текст, лого, загварыг ХУУЛАХГҮЙ. Бүх дизайн, үг хэллэг оригинал байна.
+2. **Хэл:** UI/текст бүгд монгол хэлээр (Кирилл). Эзэнд тайлагнахдаа монгол хэлээр.
+3. **Нууц мэдээлэл:** `config.js`-д зөвхөн нийтэд нээлттэй утгууд (Supabase publishable key, Cloudinary unsigned preset, Turnstile site key). `service_role` key, Cloudinary API secret, Turnstile secret, Resend API key, нууц үг/токеныг файл, лог, чат, commit-д ХЭЗЭЭ Ч бүү бич. Хэрэглэгчийн нууц үгийг асуухгүй — Dashboard-д өөрөө оруулна.
+4. **Бодит өгөгдөл:** Бодит хэрэглэгчийн зар/профайлыг устгах, эвдэхгүй. Туршилтыг зөвхөн түр QA өгөгдлөөр хийж, дараа нь бүрэн цэвэрлэж, суурь тоотой тулгана.
+5. **Admin session:** Админыг глобал гарах боломжгүй — зөвхөн `SB.auth.signOut({scope:"local"})`.
+6. **Эвдэхгүй байх:** Ажиллаж буй функцийг эвдэхгүй; өөрчлөлт бүрийг live дээр шалгана.
+7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх 18 HTML** дахь `?v=N`-ийг `N+1` болгоно (`?v=21` нь одоогийн). Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
+8. **Deploy:** `firebase deploy --only hosting --project baganuurzar-22851` (Firebase-д нэвтэрсэн байх шаардлагатай).
+9. **Git:** `main` руу commit + push. `git config` өөрчлөхгүй; нууц файл (`.tools/`, zip, лог) gitignore-той. Commit мессеж монголоор, юу/яагаад гэдгийг товч бичнэ.
+10. **Тайлан:** Ажил дуусмагц `SHILJILTIIN_TOLOVLOGOO.md` (шинэ §) болон `supabase/README.md`-д (SQL/тохиргоо өөрчлөгдсөн бол) бичнэ.
+
+## 4. Орчин ба ажиллуулах
+
+- Node 20+ (энд Node 24), Firebase CLI (`firebase login` шаардлагатай).
+- Локал хөгжүүлэлт: `npx serve website` эсвэл дурын статик сервер; live шалгалтыг https://baganuurzar.ub.mn дээр хийнэ.
+- SQL: Supabase Dashboard → SQL Editor. Бүх `PHASE*.sql` дахин ажиллуулж болохуйц (idempotent) бичигдсэн.
+- Хяналт: `node scripts/monitor.mjs` эсвэл GitHub Actions → «Хяналт (Monitor)» → Run workflow.
+- Анхаар: энэ ажлын орчинд Windows + Git Bash, Node нь Qoder-ийн Electron-оор ажилладаг; өөр орчинд стандарт `node` / `firebase` ашиглана.
+
+## 5. Өгөгдлийн сан (гол зүйлс)
+
+- **Хүснэгтүүд:** `ads`, `profiles`, `categories`, `areas`, `vip_plans`, `wallets`, `wallet_transactions`, `notifications`, `reports`, `conversations`, `messages`, `favorites`, `shops`, `rate_events`, `app_settings`, `admin_logs`.
+- **`ads` статус:** `pending | active | hidden | rejected | revision`. `ads_guard` trigger (BEFORE INSERT/UPDATE): админ биш хэрэглэгчийн шинэ зар `app_settings.moderation='on'` үед `pending`; `owner`, `is_vip`, `is_featured`, `views_count`, `expires_at`, `moderation_*` зэргийг хэрэглэгч өөрөө өөрчлөхөөс хамгаална; засвар шаардсан (`revision`/`rejected`) зарыг дахин `pending` болгохыг зөвшөөрнө.
+- **`ads_notify_pending` trigger:** `pending` зар үүсэхэд бүх админд мэдэгдэл илгээнэ.
+- **`app_settings`:** `moderation` = `on` (default; шинэ зар хяналтад орно; `off` бол шууд `active`), `demo_payments` = `off`.
+- **`admin_logs`:** RLS-ээр зөвхөн админ уншина; шууд insert хоригтой — зөвхөн `admin_log()` (security definer)-ээр бичнэ.
+- **Бүх админ RPC:** security definer + `public.is_admin()` шалгалт (`Зөвхөн админ` 42501). `admin_stats`, `admin_get_settings`, `admin_set_setting`, `admin_moderate_ad`, `admin_set_hidden`, `admin_set_featured`, `admin_clear_promo`, `admin_update_ad`, `admin_delete_ad`, `admin_grant_vip` (1–365 хоног, эзэнгүй зард алдаа), `admin_set_user_blocked`, `admin_set_user_role` (өөрийгөө блоклох/эрх хасахыг хориглоно), `admin_area_add/rename/set_active/delete/move`, `admin_cat_add/update/delete/move`, `admin_vip_plan_save` (устгах RPC байхгүй), `admin_topup_action` (батлах → хэтэвч + notification), `admin_clear_reports`, `admin_log_action`.
+- **Хэрэглэгчийн RPC:** `set_ad_status` (эзэн зөвхөн active↔hidden; pending/rejected/revision-ыг өөрчлөхгүй), `resubmit_ad` (revision/rejected → pending), `renew_ad`, `search_ads`, `get_categories`, `get_areas`, `add_notification`, `reports_rate_guard` (блоклогдсон хэрэглэгч гомдол гаргахгүй) г.м.
+- **Эрх:** `profiles.role` = `user | admin`; `profiles.is_blocked`, `blocked_at`, `blocked_reason`.
+- **Гарын үсэг:** `admin_moderate_ad(p_ad, p_action 'approve'|'reject'|'revision', p_note)`; `admin_grant_vip(p_ad, p_days)`; `admin_set_user_blocked(p_user, p_blocked, p_reason)`; `admin_set_user_role(p_user, p_role)`; `admin_topup_action(p_tx, p_confirm)`; `admin_set_featured(p_ad, p_on)`; `admin_clear_reports(p_ad)` (null = бүгд). Бүрэн жагсаалт: `supabase/PHASE14_ADMIN.sql`, `supabase/README.md` Үе 15.
+
+## 6. Суурь өгөгдөл (туршилтын дараа буцаах доод хэмжээ)
+
+`ads=1` (хуучин идэвхтэй зар), `profiles=8`, `auth.users=8`, `wallets=8`, `categories=13`, `areas=9`, `vip_plans=3` (`d7`, `d14`, `d30`), `reports=0`, `admin_logs=0`, `wallet_transactions=0`, `notifications=3`. Тохиргоо: `moderation=on`, `demo_payments=off`.
+
+QA-ийн дараа: QA зар/хэрэглэгч/багц/мэдэгдэл/гүйлгээ/лог устгаж, `admin_logs_id_seq`-г 1 болгож, дээрх тоотой тулгана. SQL editor-д DELETE ажиллуулахад «Run query» баталгаажуулах товч гардаг.
+
+## 7. Frontend онцлогууд
+
+- `core.js`-ийн `user` (object|null), `me` (auth uid string, нэвтрээгүй бол `"__anon__"`), `ads` (массив) нь lexical globals; `rowToAd`, `adStatus`, `adExpired`, `adLive` туслахуд.
+- `admin.js`: `ADX` namespace — `ADX.nav(view)`, `ADX.load(true)`, `ADX.moderate(id, action)`, `ADX.grantVip`, `ADX.blockUser` → `ADX.saveBlock`, `ADX.setRole`, `ADX.topup`, `ADX.toggleSetting` г.м. `admin.html` нь admin биш хэрэглэгчид «Зөвхөн админ» gate (`.adx-gate`) харуулна; жинхэнэ хамгаалалт нь RLS/RPC.
+- Header/footer `core.js`-д рендэрлэгддэг; footer-ийн «Админ» холбоос (`#footAdmin`) зөвхөн `user.role === "admin"` үед харагдана (`updateAdminLink()`).
+- Theme: `document.documentElement.dataset.theme` (`light` default / `dark`), localStorage `bgz4_theme`.
+- `config.js`: `WALLET_ENABLED: false` (хэтэвч/VIP UI хаалттай; `true` болгоход нээгдэнэ).
+
+## 8. QA шалгах жагсаалт
+
+1. Өөрчлөлт бүрийг **live** дээр (baganuurzar.ub.mn) шалгана: desktop + 390px мобайл (in-app browser-д `resize_page` дэмжигддэггүй тул 390×844 `<iframe>` ашиглаж болно), гэрэл + харанхуй горим.
+2. Console error 0 байх; зөвхөн зориудын бизнес-дүрмийн 4xx хариу зөвшөөрөгдөнө.
+3. Шинэ зарыг хэрэглэгчээр оруулаад `pending` болж, админд мэдэгдэл очож, «Зар хяналт»-д гарч, батлахад л олон нийтэд харагдахыг шалгана.
+4. Admin үйлдэл бүр `admin_logs`-д бичигдэж, «Үйлдлийн түүх»-д харагдана.
+5. Туршилтын дараа §6-ийн суурь тоотой тулгаж, түр өгөгдлөө цэвэрлэнэ.
+6. Docs шинэчилж, zip (шаардлагатай бол) дахин үүсгэж, commit + push хийнэ.
+
+## 9. Ердийн ажлын дараалал
+
+1. `SHILJILTIIN_TOLOVLOGOO.md`-ийн сүүлийн § болон `supabase/README.md`-г уншина.
+2. Өөрчлөлтийг төлөвлөнө (хэрэглэгчийн өгөгдөлд хүрэхгүй).
+3. SQL хэрэгтэй бол `supabase/PHASE*.sql`-д idempotent байдлаар нэмж, Supabase SQL editor-д ажиллуулна.
+4. Код (`website/`), `?v=N+1`, `firebase deploy`.
+5. Live QA (§8), засвар, дахин шалгалт.
+6. `SHILJILTIIN_TOLOVLOGOO.md` § + `supabase/README.md` шинэчилнэ.
+7. `BAGANUURYN_ZAR_website.zip` (website/ агуулга, zip root-д файлууд, `/` тусгаарлагчтай) дахин үүсгэнэ (gitignored).
+8. `git add` (тодорхой файлууд) → commit → `git push origin main`.
+
+## 10. Холбоотой баримт
+
+- Түүх, шийдвэр, туршилт: `SHILJILTIIN_TOLOVLOGOO.md` (ялангуяа §17–§18)
+- SQL/RPC/RLS/тохиргоо: `supabase/README.md`
+- Deploy, хяналт: `README.md`

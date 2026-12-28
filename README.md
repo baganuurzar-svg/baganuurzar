@@ -11,6 +11,7 @@
 | `.github/workflows/monitor.yml` | GitHub Actions: 15 мин тутам хяналт ажиллуулж, алдаа гарвал issue нээнэ |
 | `supabase/` | Supabase SQL үе шатууд + тохиргооны баримт (`README.md`) |
 | `SHILJILTIIN_TOLOVLOGOO.md` | Хөгжлийн түүх, үе шат бүрийн тайлан, тохиргооны бүртгэл |
+| `AGENTS.md` | AI агент / шинэ хөгжүүлэгчид зориулсан гарын авлага: дүрэм, архитектур, RPC, deploy, QA |
 
 ## Хяналт
 
