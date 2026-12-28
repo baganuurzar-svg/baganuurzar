@@ -1,0 +1,813 @@
+# БАГАНУУРЫН ЗАР — Supabase + Cloudinary + PostgreSQL Search рүү шилжих төлөвлөгөө
+
+Энэхүү баримт нь одоогийн «БАГАНУУРЫН ЗАР» сайтыг (17 хуудас, цэвэр HTML/CSS/JS, demo өгөгдөл хөтчид) бодит сервертэй болгох шилжилтийн төлөвлөгөө юм.
+
+---
+
+## 1. Товч дүгнэлт
+
+**Юу өөрчлөгдөх вэ**
+- Мэдээлэл бүхэн Supabase (PostgreSQL) дээр хадгалагдана — нэг хэрэглэгчийн зар, профайл, хэтэвч бүх төхөөрөмж дээр ижил харагдана.
+- Зар оруулахад зураг Cloudinary руу upload хийгдэж, жижигрүүлсэн/хурдасгасан хувилбараар (WebP, CDN) харагдана.
+- Хайлт нь PostgreSQL-ийн бүтэн текстийн хайлт (Full-Text Search) + `pg_trgm` дээр ажиллана; монгол кириллийн бичлэгийн ялгааг тэгшитгэх нормчлол нэмнэ.
+- Сайт `file://` биш, үнэгүй статик хостинг (Vercel / Netlify / Cloudflare Pages) дээр гарна.
+
+**Юу өөрчлөгдөхгүй вэ**
+- 17 хуудасны харагдац, дизайн, гэрэлтэй/харанхуй горим, desktop/mobile байрлал, текст, аюулгүй байдал хуудас — хэвээр.
+- Хэрэглэгчийн ажиллах урсгал (нэвтрэх → зар нэмэх → VIP → хэтэвч → админ) — хэвээр.
+- Хэтэвч/VIP одоогоор демо төлбөр хэвээр; жинхэнэ QPay дараагийн үе шат.
+
+**Хугацаа (тооцоо):** туршлагатай хүнээр үе 0–7 ≈ 6–10 ажлын өдөр. Үе 8-ийн сервертэй чат, категорийн хүснэгт, хайлтын сайжруулалт хийгдсэн (§14). QPay жинхэнэ төлбөр, SMS OTP нь QPay merchant болон SMS үйлчилгээний данс нээгдсний дараа тусдаа хийгдэнэ.
+
+**Хэрэглэгч талаас хэрэгтэй зүйл:** Supabase бүртгэл, Cloudinary бүртгэл, хостингийн бүртгэл (эсвэл домэйн) — бүгд үнэгүй багцаар эхэлнэ.
+
+---
+
+## 2. Одоогийн байдал ба шинэ байдал (зураглал)
+
+Одоо сайтын өгөгдөл хөтчийн `localStorage` (жижиг өгөгдөл) болон `IndexedDB` (зар, ноорог) дотор л байдаг. Тиймээс нэг хөтчид оруулсан зар нөгөө хөтөнд харагдахгүй, админ бусад хэрэглэгчийн зарыг удирдаж чадахгүй.
+
+| Одоогийн хадгалалт (код дахь нэр) | Агуулга | Шинэ байрлал |
+|---|---|---|
+| IndexedDB `ads` / LS `bgz4_ads` | Бүх зар (`ads` массив) | `ads` хүснэгт |
+| LS `bgz4_user` | Нэвтэрсэн хэрэглэгч `{name, phone, email, provider}` | Supabase Auth + `profiles` |
+| LS `bgz4_me` | Хөтөч бүрийн санамсаргүй ID (`owner`-т харьцуулдаг) | `auth.uid()` (UUID) |
+| LS `bgz4_favs` | Дуртай зарын ID-ууд | `favorites` хүснэгт |
+| LS `bgz4_views` | Үзсэн тоо `{adId: count}` | `ads.views_count` + RPC |
+| LS `bgz4_reports` | Гомдол `{adId: ts}` | `reports` хүснэгт |
+| LS `bgz4_notifs` | Мэдэгдэл `[{t, ts}]` | `notifications` хүснэгт |
+| LS `bgz4_shop` | Дэлгүүр `{name, phone, area, desc, owner, created}` | `shops` хүснэгт |
+| LS `bgz4_wallet` | Хэтэвч `{balance, txs[]}` | `wallets` + `wallet_transactions` |
+| LS/IDB `bgz4_draft` | Зар оруулах ноорог (зурагтай) | **Хөтөнд хэвээр** (серверт шаардлагагүй) |
+| LS `bgz4_theme`, `sessionStorage bgz4_flash` | Загвар, мэдэгдэл | **Хөтөнд хэвээр** |
+| `SEED` (16 зар, `photo-...` Unsplash URL) | Демо зарууд | Supabase-д seed болгон оруулна (зургийг Cloudinary руу шилжүүлж болно) |
+| `CATS`, `AREAS`, `ATTRS`, дэд ангиллын жагсаалт | Тогтмол жагсаалт (JS дотор) | Эхний шатанд **код дотор хэвээр**; дараа нь `categories` хүснэгт |
+| `messages.html` | Сервертэй чат (хийгдсэн — §14) | `conversations`/`messages` + RPC (RLS-тэй) |
+
+### Зар (`ads`) талбарууд — одоогийн кодоос
+
+`id, title, cat, sub, sub2, attrs{}, price (0 = тохиролцоно), area, phone, seller, desc, images[], img (seed), tag, owner, created, bumpedAt, hidden, vip, vipUntil, vipPlan, vipSince, feat, featAt`
+
+Шинэ санд ижил утгыг хадгална (доор §4).
+
+---
+
+## 3. Архитектур
+
+```
+Хэрэглэгчийн хөтөч (статистик сайт: HTML/CSS/JS, Vercel/Netlify дээр)
+        │  supabase-js (anon key, RLS хамгаална)
+        ├──► Supabase Auth ──► profiles (нэр, утас, роль)
+        ├──► Supabase PostgREST / RPC ──► PostgreSQL (ads, favorites, wallet, ...)
+        │                                   └─ Full-Text Search + pg_trgm (хайлт)
+        └──► Cloudinary Upload API (зураг) ──► CDN URL-ууд ads.images-д
+```
+
+- Нэг л backend: Supabase (Auth + DB + REST + RPC + Edge Functions). Тусдаа сервер байхгүй.
+- Cloudinary зөвхөн зураг хариуцна.
+- Хайлт нь Supabase доторх PostgreSQL-ийн боломж — нэмэлт үйлчилгээ биш.
+
+---
+
+## 4. Өгөгдлийн сангийн бүтэц
+
+### 4.1 Хүснэгтүүд
+
+**profiles** — `auth.users`-тэй 1:1
+- `id uuid PK references auth.users`
+- `name text`, `phone text`, `email text`
+- `role text default 'user'` (`user` | `admin`)
+- `created_at timestamptz default now()`
+
+**ads**
+- `id bigint generated always as identity PK` (seed-ийн 1–16-г хадгалж болно)
+- `owner uuid references profiles(id)` (seed зард `null` эсвэл тусгай seed хэрэглэгч)
+- `title text not null`, `description text`, `price bigint not null default 0`
+- `category text`, `subcategory text`, `sub2 text`, `area text`
+- `phone text`, `seller text` (дэлгүүрийн нэр), `attrs jsonb default '{}'`
+- `images text[] default '{}'` (Cloudinary URL-ууд; `images[1]` = нүүр зураг)
+- `tag text`, `status text default 'active'` (`active` | `hidden`)
+- `is_vip boolean default false`, `vip_until timestamptz`, `vip_plan text`, `vip_since timestamptz`
+- `is_featured boolean default false`, `featured_at timestamptz` (админы «Онцлох»/баннер)
+- `views_count int default 0`
+- `created_at timestamptz default now()`, `bumped_at timestamptz default now()`
+- `search_vector tsvector` (§7)
+
+**favorites** — `(user_id, ad_id)` нийлмэл PK, `created_at`
+**reports** — `id`, `ad_id`, `user_id` (нэг хэрэглэгч нэг зард нэг удаа: unique `(ad_id, user_id)`), `created_at`
+**shops** — `id`, `owner uuid unique`, `name`, `phone`, `area`, `description`, `created_at`
+**notifications** — `id`, `user_id`, `text`, `is_read bool default false`, `created_at` (хамгийн сүүлийн 40-г л харуулна)
+**wallets** — `user_id uuid PK`, `balance bigint not null default 0 check (balance >= 0)`, `updated_at`
+**wallet_transactions** — `id uuid PK default gen_random_uuid()`, `user_id`, `type text` (`topup` | `vip`), `amount bigint`, `status text` (`pending` | `paid` | `cancelled`), `method text`, `title text`, `ad_id bigint`, `plan_id text`, `days int`, `created_at`, `closed_at`
+
+### 4.2 SQL ноорог (гол хэсэг)
+
+```sql
+create extension if not exists pg_trgm;
+
+create table public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  name text not null default '', phone text, email text,
+  role text not null default 'user', created_at timestamptz not null default now()
+);
+
+create table public.ads (
+  id bigint generated always as identity primary key,
+  owner uuid references public.profiles(id) on delete set null,
+  title text not null, description text not null default '',
+  price bigint not null default 0,
+  category text not null, subcategory text not null default '', sub2 text not null default '',
+  area text not null, phone text not null, seller text not null default '',
+  attrs jsonb not null default '{}',
+  images text[] not null default '{}',
+  tag text not null default 'Шинэ',
+  status text not null default 'active' check (status in ('active','hidden')),
+  is_vip boolean not null default false, vip_until timestamptz, vip_plan text, vip_since timestamptz,
+  is_featured boolean not null default false, featured_at timestamptz,
+  views_count int not null default 0,
+  created_at timestamptz not null default now(), bumped_at timestamptz not null default now()
+);
+
+create table public.favorites (
+  user_id uuid references public.profiles(id) on delete cascade,
+  ad_id bigint references public.ads(id) on delete cascade,
+  created_at timestamptz not null default now(), primary key (user_id, ad_id)
+);
+
+create table public.reports (
+  id bigint generated always as identity primary key,
+  ad_id bigint references public.ads(id) on delete cascade,
+  user_id uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(), unique (ad_id, user_id)
+);
+
+create table public.shops (
+  id bigint generated always as identity primary key,
+  owner uuid unique references public.profiles(id) on delete cascade,
+  name text not null, phone text not null, area text not null default 'Багануур',
+  description text not null default '', created_at timestamptz not null default now()
+);
+
+create table public.notifications (
+  id bigint generated always as identity primary key,
+  user_id uuid references public.profiles(id) on delete cascade,
+  text text not null, is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table public.wallets (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  balance bigint not null default 0 check (balance >= 0),
+  updated_at timestamptz not null default now()
+);
+
+create table public.wallet_transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  type text not null check (type in ('topup','vip')),
+  amount bigint not null check (amount > 0),
+  status text not null default 'pending' check (status in ('pending','paid','cancelled')),
+  method text, title text not null default '',
+  ad_id bigint references public.ads(id) on delete set null,
+  plan_id text, days int,
+  created_at timestamptz not null default now(), closed_at timestamptz
+);
+```
+
+### 4.3 Сортлох дүрэм (одоогийн `NEW_CMP`-тэй ижил)
+
+```sql
+order by (is_vip and (vip_until is null or vip_until > now()) or is_featured) desc,
+         greatest(coalesce(bumped_at, created_at), created_at) desc, id desc
+```
+
+---
+
+## 5. Хандах эрх (RLS) ба аюулгүй байдал
+
+Бүх хүснэгтэд Row Level Security заавал асаана. Гол дүрмүүд:
+
+| Хүснэгт | Унших | Нэмэх / Засах / Устгах |
+|---|---|---|
+| `ads` | `status='active'` эсвэл `owner=auth.uid()` эсвэл админ | `owner=auth.uid()` (эсвэл админ). `is_vip`, `vip_until`, `is_featured`, `views_count` талбарыг клиентээс шууд бичихийг хориглоно — зөвхөн RPC функцээр |
+| `profiles` | Өөрийн мөр бүрэн; бусдын зөвхөн `name` (view-ээр) | Өөрийн мөрийг л засна; `role`-ыг клиентээс өөрчлөх боломжгүй |
+| `favorites`, `notifications` | `user_id=auth.uid()` | `user_id=auth.uid()` |
+| `reports` | Зөвхөн админ (+ өөрийн гомдол) | Нэвтэрсэн хэрэглэгч нэмнэ (unique давхарлалтыг хориглоно) |
+| `shops` | Бүгд | `owner=auth.uid()` |
+| `wallets` | `user_id=auth.uid()` эсвэл админ | **Шууд бичих эрх байхгүй** — зөвхөн доорх RPC |
+| `wallet_transactions` | `user_id=auth.uid()` эсвэл админ | Зөвхөн RPC |
+
+**Админ:** `profiles.role='admin'` + `is_admin()` туслах функц (RLS дотор ашиглана). Админ эрхийг зөвхөн Supabase Dashboard / SQL-ээр олгоно.
+
+**Хэтэвчний RPC (security definer, нэг транзакц дотор):**
+- `create_topup(amount int, method text)` → pending гүйлгээ үүсгэнэ (5,000–1,000,000 ₮ шалгалт серверт).
+- `confirm_topup(tx_id uuid)` → зөвхөн админ эсвэл демо горимд; `status='paid'`, `balance += amount`.
+- `cancel_topup(tx_id uuid)` → `status='cancelled'`.
+- `buy_vip(ad_id bigint, plan_id text)` → эзэмшил, идэвхтэй байдал шалгаж, `balance >= price` бол `balance -= price`, `vip_until` сунгана, `vip` гүйлгээ бичнэ. Зэрэгцээ хүсэлтэд давхар хасагдахаас `select ... for update` хамгаална.
+
+**Бусад дүрэм**
+- Frontend-д зөвхөн `SUPABASE_URL` + `anon key` байна (нийтэд нээлттэй нь хэвийн, RLS хамгаална). `service_role key` зөвхөн Edge Function / серверийн env-д.
+- Утасны дугаар нь зар дээр нийтэд харагдах нь зорилготой (худалдааны мэдээлэл); профайлын утас/имэйл нийтэд харагдахгүй.
+- Spam/хурдны хязгаар: Supabase-ийн built-in rate limit + `ads` insert дээр хэрэглэгч тутамд минутын хязгаар (жишээ: 5 зар/мин) RPC/trigger-ээр.
+- Нууц мэдээлэл (key, token) кодод бичихгүй; `config.js`-д зөвхөн public тохиргоо.
+
+---
+
+## 6. Зураг — Cloudinary
+
+**Одоо:** `ad-form.js` зураг сонгоход canvas-аар жижигрүүлж (max 1400px, JPEG ~420KB) Data URL болгон IndexedDB-д хадгалдаг. Энэ нь зөвхөн тухайн хөтөнд л байдаг.
+
+**Шинэ урсгал:**
+1. Хэрэглэгч зураг сонгоно → `ad-form.js` шууд Cloudinary руу upload (прогресс харуулна; одоогийн `#imgProg` талбарыг ашиглана).
+2. Upload preset: `baganuur_ads` — folder `baganuur/ads`, signed upload (Supabase Edge Function-аар гарын үсэг) эсвэл эхлээд unsigned preset + allowed origins хязгаарлалт.
+3. Буцаж ирсэн `secure_url`-уудыг `ads.images`-д хадгална (`images[0]` = нүүр).
+4. Харуулахдаа URL-д transformation ашиглана — тусад нь thumbnail үүсгэх шаардлагагүй:
+   - Карт/жагсаалт: `.../upload/c_fill,w_400,h_300,q_auto,f_auto/...`
+   - Дэлгэрэнгүй: `.../upload/c_limit,w_1200,q_auto,f_auto/...`
+   - `f_auto` нь хөтөч дэмжвэл WebP/AVIF-г автоматаар өгнө.
+5. Зар устгахад Cloudinary-ийн `public_id`-г Edge Function-ээр устгана (эсвэл үлдээгээд админаас цэвэрлэнэ).
+6. Seed-ийн 16 зургийг (Unsplash) Cloudinary руу нэг удаа шилжүүлж, URL-уудыг солино — ингэснээр гадаад эх үүсвэрээс хамаарахгүй.
+
+**Хязгаар:** Cloudinary үнэгүй багц сард 25 credit (ойролцоогоор 25GB transform/bandwidth). Хэтрэх эрсдэл гарвал `w_` хэмжээг бууруулах, эсвэл Supabase Storage руу шилжүүлэх боломжтой (код дахь нэг давхарга л өөрчлөгдөнө).
+
+---
+
+## 7. Хайлт — PostgreSQL Full-Text Search + pg_trgm
+
+**Онцлог:** монгол кириллд PostgreSQL-ийн бэлэн `dictionary` байхгүй тул `simple` тохиргоо + өөрийн нормчлол ашиглана.
+
+```sql
+-- 1) Нормчлол: том/жижиг, ё→е, ө→о, ү→у, ъ/ь хасах
+create or replace function public.mongol_norm(t text) returns text
+language sql immutable as $$
+  select translate(lower(coalesce(t,'')),
+                   'ёөүъьй', 'еоу  и')
+$$;
+-- (жинхэнэ кодод latin↔кирилл хөрвүүлэлт: prius→приус гэх мэт жижиг mapping хүснэгт нэмнэ)
+
+-- 2) Хайлтын багана + индексууд
+alter table public.ads add column search_vector tsvector
+  generated always as (
+    to_tsvector('simple',
+      mongol_norm(title) || ' ' || mongol_norm(description) || ' ' ||
+      mongol_norm(subcategory) || ' ' || mongol_norm(sub2) || ' ' ||
+      mongol_norm(area) || ' ' || mongol_norm(coalesce(attrs::text,'')))
+  ) stored;
+
+create index ads_search_fts on public.ads using gin (search_vector);
+create index ads_title_trgm on public.ads using gin (title gin_trgm_ops);
+create index ads_cat_idx on public.ads (category, subcategory, area);
+```
+
+**RPC: `search_ads(q, cat, sub, sub2, area, min_price, max_price, sort, page, page_size)`**
+- `q` хоосон бол: шүүлт + сорт (VIP эхэнд).
+- `q` байвал: `search_vector @@ websearch_to_tsquery('simple', mongol_norm(q))` **OR** `title % q` (trigram similarity — хэсэгчилсэн үг, алдаа тэвчих).
+- Шүүлт: ангилал/дэд ангилал/дэд төрөл, байршил, үнэ (0 = тохиролцоно тусад нь), зөвхөн `status='active'`.
+- Хуудаслалт: одоогийн `PAGE=24`-тэй ижил.
+
+**Монгол хайлтын туршилтын жагсаалт (хүлээн авах шалгуур):**
+
+| Хайлт | Харагдах ёстой |
+|---|---|
+| `приус`, `Приус 30`, `приус30`, `Prius` | «Приус 30 зарна» |
+| `байр`, `2 өрөө`, `2орөө` | «2 өрөө байр түрээслүүлнэ» |
+| `угаалгын машин`, `угаалга` | «Угаалгын машин зарна» |
+| `iphone`, `айфон` | «iPhone 13 128GB зарна» |
+| `такси`, `унаа` | такси / хот хоорондын унаа |
+| `бууз` | бууз, банш / банштай шөл |
+
+Алдаа/сургалтын үр дүн хангалтгүй бол: `simple` → `russian` config турших эсэх нь сонголтгүй (кирилл морфологид ойр), гэхдээ нормчлол + trgm аль хэдийн ихэнхийг шийднэ. Хожим Elasticsearch/Meilisearch шаардлагагүй — хэдэн арван мянган зард PostgreSQL хангалттай.
+
+---
+
+## 8. Frontend тал дээрх өөрчлөлт
+
+Сайтын хуудсууд `ads` массив болон `core.js` дахь туслах функцүүдээр ажилладаг. Тиймээс **хуудас бүрийг дахин бичихгүй** — `core.js` доторх хадгалалтын давхаргыг сольж, шаардлагатай газарт л залруулна.
+
+| Файл | Өөрчлөлт |
+|---|---|
+| `assets/js/supabase.js` (шинэ) | supabase-js CDN, client үүсгэх, `config.js`-ийн тохиргоо |
+| `core.js` | `loadAds()` → Supabase select + realtime (сонголтоор); `saveNow()`/`persist()` → upsert/delete; `user`, `me` → `session`/`auth.uid()`; `favs`, `views`, `reports`, `notify`, `myShop`, хэтэвчний функцууд → RPC/table дуудалт; `LS` зөвхөн theme/draft-д үлдэнэ |
+| `auth.js` | `loginUser` → `supabase.auth.signInWithPassword`/`signUp`; Google/Facebook → `signInWithOAuth`; logout → `signOut()`; профайл бөглөх |
+| `ad-form.js` | зураг → Cloudinary upload; зар insert/update; `owner` автоматаар `auth.uid()` |
+| `my-ads.js`, `my-shop.js`, `listing.js`, `favorites.js` | Дуудалтын нэр ихэвчлэн хэвээр; `bumpAd`, `toggleHide`, `removeAd`, дуртай нэмэх/хасах нь table/RPC |
+| `wallet.js` | `loadWallet` → `wallets` + `wallet_transactions`; `submitTopup`/`confirmTopup`/`cancelTopup`/`buyVip` → RPC; realtime-ээр үлдэгдэл шинэчлэгдэх (сонголтоор) |
+| `search.js`, `browse.js`, `home.js` | Жагсаалт/шүүлт → `search_ads` RPC; нүүр хуудасны «Онцлох зарууд» → `is_vip/is_featured` query |
+| `admin.js` | Admin RLS-тэй ижил query; хэтэвчний жагсаалт бүх хэрэглэгчийн гүйлгээг харна (admin role) |
+| `notifications.js` | `notifications` table |
+| `ui.js` | `payRow` — гүйлгээний мөр ижил; зураг URL-ууд Cloudinary transformation-той |
+| `messages.html`, `assets/js/messages.js` | Сервертэй чат: харилцааны жагсаалт, мессежийн урсгал, 5 сек тутам poll, уншсан тэмдэглэгээ (§14) |
+
+**Нэвтрэлтийн онцлог:** одоогийн `me` нь хөтөч бүрийн санамсаргүй ID байсан тул «Миний зарууд» нэвтрэхгүйгээр ч харагддаг байсан. Шинэ системд зар эзэн нь `auth.uid()` тул зар нэмэх/засах/хэтэвч хэсгүүд нэвтрэх шаардлагатай болно (хуудсууд аль хэдийн нэвтрэх рүү чиглүүлдэг нь давуу тал).
+
+**Одоогийн demo өгөгдөл:** localStorage дахь хуучин зарууд шилжихгүй (зөвхөн тухайн хөтөнд байсан demo). Seed 16 зарыг Supabase-д оруулна.
+
+---
+
+## 9. Үе шат ба дараалал
+
+### Үе 0 — Бэлтгэл (0.5 өдөр)
+- [ ] Supabase project үүсгэх (region: Singapore/Seoul — Монголд ойр)
+- [ ] Cloudinary account, `baganuur_ads` upload preset
+- [ ] GitHub repo + Vercel/Netlify project (preview deploy)
+- [ ] `config.js`: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `CLOUDINARY_CLOUD_NAME`
+- **Гаралт:** хоосон Supabase + хостинг дээр хуучин сайт ажиллаж байгаа
+
+### Үе 1 — Сан ба RLS (1 өдөр)
+- [ ] §4-ийн schema + seed SQL ажиллуулах
+- [ ] `is_admin()`, RPC функцууд (§5), `search_ads` (§7)
+- [ ] RLS бүх хүснэгтэд; Supabase SQL editor-оор сөрөг тест (нэвтрээгүй/энгийн хэрэглэгч/админ)
+- **Гаралт:** Dashboard дээр хүснэгтүүд, RPC-ууд тестээр батлагдсан
+
+### Үе 2 — Өгөгдлийн давхарга + Auth (1–2 өдөр)
+- [ ] `supabase.js`, `core.js` data layer; `auth.js` Supabase Auth
+- [ ] Нүүр, хайлт (энгийн), зар харах, профайл — унших үйлдлүүд серверээс
+- [ ] Хуудас бүр дээр JS алдаа 0, desktop/mobile шалгалт
+- **Гаралт:** 2 өөр хөтчөөр ижил зарууд харагдана; бүртгэл/нэвтрэлт ажиллана
+
+### Үе 3 — Бичих үйлдэл (1–2 өдөр)
+- [ ] Зар нэмэх/засах/устгах/нуух/шинэчлэх; дуртай; үзсэн тоо; гомдол; дэлгүүр; мэдэгдэл
+- [ ] Ноорог хөтөнд хэвээр
+- **Гаралт:** Бүрэн CRUD, RLS зөв ажиллаж байгаа (өөр хэрэглэгчийн зарыг засах боломжгүй)
+
+### Үе 4 — Зураг (Cloudinary) (1 өдөр)
+- [ ] `ad-form.js` upload + progress; `admin.js` баннер зураг
+- [ ] `ui.js`/`home.js`/`browse.js` thumbnail transformation
+- [ ] Seed зургуудыг Cloudinary руу шилжүүлэх
+- **Гаралт:** Зар оруулахад зураг Cloudinary URL-тай; жагсаалт хурдан ачаална
+
+### Үе 5 — Хайлт (1 өдөр)
+- [ ] `search.js` → `search_ads` RPC; шүүлтүүр, сорт, хуудаслалт
+- [ ] §7-ийн туршилтын жагсаалтыг бүрэн гүйцэтгэх
+- **Гаралт:** Монгол хайлтын тест 100% давсан
+
+### Үе 6 — Хэтэвч, VIP, админ (1 өдөр)
+- [ ] `wallet.js` RPC; хэтэвч/VIP демо хэвээр
+- [ ] `admin.js` бүх хэрэглэгчийн өгөгдөлтэй; баннер, гомдол, зарын удирдлага
+- **Гаралт:** Цэнэглэх → баталгаажуулах → VIP → түүх; зэрэгцээ хүсэлтэд давхар хасагдахгүй
+
+### Үе 7 — Бүрэн шалгалт ба хостинг (1 өдөр)
+- [ ] 17 хуудас × desktop(1440)/mobile(390, 360) × light/dark; overflowX 0, JS алдаа 0
+- [ ] 2 хэрэглэгч, 2 төхөөрөмж; RLS сөрөг тест; ачааллын хурд
+- [ ] Production deploy, `BAGANUURYN_ZAR` домэйн (сонголтоор)
+- **Гаралт:** Бодит интернэт дээр ажиллаж буй сайт
+
+### Үе 8 — Чат, категори, хайлтын сайжруулалт (хийгдсэн, §14)
+- [x] `conversations`, `messages` хүснэгт + RLS; RPC: `start_conversation`, `my_conversations`, `conversation_messages`, `send_message`, `mark_conversation_read`, `unread_messages_count`
+- [x] `messages.html` — хоёр баганатай чат (desktop), нэг баганатай (mobile), толгойн «Мессеж» товч + уншаагүйн тоо, зар дээрх «Мессеж бичих» товч, мессеж ирэхэд мэдэгдэл
+- [x] `categories` хүснэгт + `get_categories` RPC — ангилал/дэд ангилал серверээс (JS доторх хуулбар fallback)
+- [x] `mongol_norm` v3 (синоним: iphone→айфон, samsung→самсунг, бууз→банш, холодильник→хөргөгч, телевизор→тв, телефон→утас г.м.), `search_ads`-д гарчгийн тохирлын эрэмбэ (`rel`)
+- [ ] QPay жинхэнэ төлбөр (Edge Function + webhook) — QPay merchant данс нээгдсний дараа
+- [ ] SMS OTP — SMS үйлчилгээний данс авах үед
+
+---
+
+## 10. Хүлээн авах шалгуур (туршилтаар батлана)
+
+1. Хоёр өөр хөтөч/төхөөрөмжөөс нэг бүртгэлээр нэвтэрч ижил зарууд, хэтэвч, дуртай харагдана.
+2. Зар нэмэх → зураг Cloudinary URL → нөгөө төхөөрөмж дээр шууд харагдана → засах/нуух/устгах.
+3. Өөр хэрэглэгч нэвтэрч: бусдын зарыг засах/устгах, хэтэвч унших, `is_vip`/`is_featured` бичих оролдлого бүгд RLS-ээр татгалзагдана.
+4. §7-ийн монгол хайлтын жагсаалт бүгд зөв; шүүлтүүр (ангилал, байршил, үнэ) зөв; VIP зарууд эхэнд.
+5. Хэтэвч: 5,000 ₮ цэнэглэх → баталгаажуулах → үлдэгдэл 5,000 ₮ → VIP авах → үлдэгдэл 0, VIP идэвхтэй, түүхэнд 2 мөр; үлдэгдэл хүрэлцэхгүй үед «дутуу байна» анхааруулга.
+6. Админ: зарын удирдлага, баннер, гомдол, хэтэвчний бүх гүйлгээ харагдана.
+7. 17 хуудас desktop/mobile, гэрэлтэй/харанхуй горимд хэвээр; JS алдаа 0, хэвтээ гүйлт 0.
+8. Хуудас ачаалалтын хурд: нүүр хуудас 1–2 сек дотор (3G/4G), зургууд thumbnail-аар.
+
+---
+
+## 11. Эрсдэл ба шийдэл
+
+| Эрсдэл | Шийдэл |
+|---|---|
+| Монгол хайлт сул гарч магадгүй | Нормчлол + `pg_trgm` (алдаа/хэсэгчилсэн үг) + туршилтын жагсаалт; хэрэгцвэл mapping хүснэгт өргөжүүлнэ |
+| Cloudinary үнэгүй лимит хэтрэх | `w_` хэмжээ бууруулах; шаардлагатай бол Supabase Storage руу |
+| Хуучин demo өгөгдөл алдагдах | Demo өгөгдөл тухайн хөтөнд л байсан; шилжихэд seed 16 зар + шинэ бүртгэлээс эхэлнэ. Хуучин zip хувилбар үлдэнэ |
+| Хэтэвч давхар хасагдах | RPC дотор `select ... for update` + `balance >= price` шалгалт |
+| Имэйл OTP хязгаар (Supabase үнэгүй: цагт цөөн имэйл) | Эхлэлд нууц үгээр бүртгэл; SMS OTP-г Үе 8-д |
+| Админ эрх буруу олгох | `role`-ыг зөвхөн Dashboard/SQL-ээр; RLS дээр `is_admin()` л ашиглана |
+| Хөгжүүлэлтийн урсгал | GitHub + preview deploy; үе бүрийн дараа бүрэн шалгалт (өмнөх туршлага ёсоор) |
+
+---
+
+## 12. Дараагийн алхам
+
+Үе 0-ийг эхлүүлэхэд дараах 3 зүйл хэрэгтэй:
+1. **Supabase** бүртгэл (supabase.com) — project үүсгэх.
+2. **Cloudinary** бүртгэл (cloudinary.com) — cloud name авах.
+3. **Хостинг/домэйн** — Vercel эсвэл Netlify бүртгэл (домэйн байвал холбоно).
+
+Эдгээр бэлэн болмогц Үе 1-ийн SQL-ийг гаргаж, цааш үе шат бүрээр хэрэгжүүлж, үе бүрийн дараа desktop/mobile шалгалтыг бүрэн хийж явна.
+
+---
+
+## 13. Үе 7 — Хостинг ба домэйн (хийгдсэн)
+
+**Домэйн:** `baganuurzar.ub.mn` — Datacom (захиалга №68579, 2027-12-27 хүртэл, жил 27,500₮).
+**Хостинг:** Firebase Hosting (Google) — project `baganuurzar-22851`, үнэгүй **Spark** багц (10 GB идэвхтэй хадгалалт, 360 MB/өдөр дамжуулалт; сайт бүхэлдээ ~0.9 MB тул хангалттай; арилжааны зориулалтад ч зөвшөөрөгдөнө).
+**Хаягууд:** `https://baganuurzar.ub.mn` (үндсэн) · `https://www.baganuurzar.ub.mn` · `https://baganuurzar-22851.web.app` (Firebase-ийн анхдагч хаяг, үргэлж ажиллана).
+
+### Яагаад Firebase вэ
+- **Cloudflare** (Zones, Pages): `ub.mn` нь public suffix биш тул `baganuurzar.ub.mn`-ийг бүс болгон нэмэхэд 1116 алдаа («root domain биш»); Pages-ийн гадаад DNS нь apex CNAME шаарддаг.
+- **Netlify**: custom domain-ийг 422 «is owned by another account» гэж татгалзсан (ub.mn бүс өөр Netlify дансанд бүртгэлтэй).
+- **Datacom**: URL forwarding (домэйн чиглүүлэлт) үйлчилгээ байхгүй (UI-д байхгүй, API 409); эхний хуудасны бүтээгч нь зөвхөн нэг хуудас.
+- **Firebase Hosting** apex-д A + TXT, www-д CNAME-ээр ажилладаг тул Datacom DNS-тэй нийцнэ; HTTPS сертификатыг автоматаар олгодог.
+
+### Datacom DNS бичлэгүүд (Домэйн → DNS)
+| Төрөл | Нэр | Утга | TTL |
+|---|---|---|---|
+| A | @ | 199.36.158.100 | 7200 |
+| CNAME | www | baganuurzar-22851.web.app | 7200 |
+| TXT | @ | hosting-site=baganuurzar-22851 | 7200 |
+| TXT | _acme-challenge | `JPZwLqgBwfKepbGQ_eoFOoMFWfhb-IopiZ4afAXH8CU` | 7200 |
+| TXT | _acme-challenge.www | `6quvZBjyShUSV8GYSeOrLjSOvd6B4fpJznNaeIXk7B4` | 7200 |
+
+- `A @ → 199.36.158.100` + `TXT @ hosting-site=baganuurzar-22851` — Firebase-д домэйныг эзэмшиж байгааг баталгаажуулж, траффикийг Firebase руу чиглүүлнэ (Firebase-ийн өгдөг утгууд).
+- `CNAME www → baganuurzar-22851.web.app` — www хаягийг холбоно.
+- `_acme-challenge...` TXT бичлэгүүд — үнэгүй SSL сертификатыг (Google Trust Services) DNS-01 аргаар баталгаажуулах challenge; утгыг Firebase өөрөө өгдөг (Advanced горим болон Hosting API-аас харна), сертификат сунгах бүрд солигдож болно. Сертификат үүссэний дараа эдгээр мөр үлдэх нь хор хөнөөлгүй.
+- Datacom-ийн DNS сервер: `ns5.dns.mn` (202.131.4.8), `ns6.dns.mn` (202.131.4.9). Бичлэг нэмэхэд Datacom-ийн Домэйн → DNS таб (эсвэл API `/api/whmcs/user/domains/68579/dns`).
+- Анхаар: DNS-ийн хуучин (буруу) утгууд Google-ийн resolver-ийн кэшэд TTL дуустал (7200 сек хүртэл) үлдэж болно — бичлэг сольсны дараа Firebase «Records not yet detected» гэж харуулах нь хэвийн, хэдэн арван минут хүлээнэ.
+
+### Төслийн файлууд
+- `firebase.json` (төслийн үндэс) — `hosting.public = "website"`. Firebase CLI үүгээр `website/` фолдерыг шууд байршуулна.
+- `.tools/` — зөвхөн байршуулахад хэрэглэх локал `firebase-tools` 16.0.1 + npm; сайтын багцад (zip) орохгүй. Устгаж болно — дараа нь дахин суулгаж болно.
+- `.firebase/` — deploy-ийн түр кэш (zip-д орохгүй).
+
+### Сайтын шинэчлэлтийг байршуулах
+`website/` доторх файл өөрчлөгдсөний дараа (Git Bash дээр):
+
+```bash
+cd /c/Users/lucky/Documents/Qoder/2026-12-23/054d40c7
+ELECTRON_RUN_AS_NODE=1 "/c/Users/lucky/AppData/Local/Programs/Qoder/Qoder.exe" \
+  .tools/node_modules/firebase-tools/lib/bin/firebase.js \
+  deploy --only hosting --project baganuurzar-22851 --non-interactive
+```
+
+Эсвэл туслахыг «сайтаа байршуулаад өг» гэж хэлэхэд хангалттай. Байршуулсны дараа `https://baganuurzar.ub.mn` дээр шалгана. Firebase CLI-д нэвтрэлт хийгдсэн (Google данс `baganuurzar@gmail.com`, токен `~/.config/configstore/firebase-tools.json`-д); хугацаа дууссан бол `firebase login` дахин хийнэ.
+
+### Supabase Auth URL тохиргоо (хийгдсэн)
+Authentication → URL Configuration:
+- **Site URL:** `https://baganuurzar.ub.mn`
+- **Redirect URLs:** `https://baganuurzar.ub.mn/**`, `https://www.baganuurzar.ub.mn/**`, `https://baganuurzar-22851.web.app/**`, `https://baganuurzar.pages.dev/**`, `https://baganuurzar.netlify.app/**`
+
+Имэйл баталгаажуулалт (Confirm email) унтраалттай хэвээр. Сайтын код redirect URL-ийг тодорхой заадаггүй тул Supabase Site URL-ийг ашиглана.
+
+### Нөөц / туршилтын хаягууд
+- `https://baganuurzar.pages.dev` — Cloudflare Pages (нөөц)
+- `https://baganuurzar.netlify.app` — Netlify (нөөц)
+- Эдгээр нь custom domain-гүй, зөвхөн нөөц; хэрэггүй бол Cloudflare/Netlify самбараас устгаж болно. Гол хаяг нь `https://baganuurzar.ub.mn`.
+
+### Үе 7-ийн шалгалтын үр дүн
+2026-12-27, Улаанбаатарын цагаар 20:16–20:19 (12:16–12:19 UTC) — бүх шалгалт амжилттай.
+
+**DNS ба холболт**
+- ns5/ns6 (эх DNS) дээр: A @ 199.36.158.100, CNAME www → baganuurzar-22851.web.app, TXT @ hosting-site=baganuurzar-22851, TXT _acme-challenge болон _acme-challenge.www — бүгд зөв; AAAA, CAA бичлэг байхгүй.
+- Firebase төлөв: хоёр домэйн **HOST_ACTIVE + OWNERSHIP_ACTIVE**.
+- HTTPS сертификат (Google Trust Services / WR3, Firebase-ийн түр сертификат): `baganuurzar.ub.mn` → 2027-03-27 11:37:50 UTC хүртэл; `www.baganuurzar.ub.mn` → 2027-03-27 11:40:06 UTC хүртэл. Firebase цаашид автоматаар сунгана (TXT @ бичлэгийг бүү устга).
+- Хугацаа: DNS бичлэг ~11:50 UTC → эзэмшил баталгаажсан 12:07 UTC → host ACTIVE 12:14:56 UTC → apex 200 (12:16:32 UTC), www 200 (12:19 UTC). Шалтгаан: өмнөх буруу A бичлэгийн DNS кэш TTL дуустал Google-ийн resolver хуучин IP-г өгч байсан.
+
+| Шалгалт | Үр дүн |
+|---|---|
+| `https://baganuurzar.ub.mn/` | 200, гарчиг «БАГАНУУРЫН ЗАР — Орон нутгийн зарын платформ», 20 карт, Supabase-ээс 16 зар ачаалагдав |
+| `https://www.baganuurzar.ub.mn/` | 200, ижил агуулга (redirect хийхгүй, шууд үзүүлнэ), консол алдаа 0 |
+| 17 хуудас (index, search, listing, post-ad, edit-ad, my-ads, my-shop, favorites, messages, notifications, profile, login, register, wallet, admin, safety, 404) | Бүгд HTTP 200, гарчиг зөв |
+| Байхгүй хаяг (`/no-such-page-xyz.html`, `/xyz/abc`) | 404 → `404.html` («Хуудас олдсонгүй») |
+| `http://` → `https://` | `http://baganuurzar.ub.mn/...` → 301 `https://baganuurzar.ub.mn/...`; `http://www.baganuurzar.ub.mn/...` → 301 `https://www.baganuurzar.ub.mn/...` |
+| TLS (хоёулаа) | Хүчинтэй; subject нь тухайн домэйн, issuer Google Trust Services / WR3 |
+| Консол алдаа (17 хуудас, apex) | 0 алдаа (бүх хуудсанд) |
+| `listing.html?id=1` | «Гэрийн бууз, банш захиалга авна» ачаалагдав; Cloudinary зургууд ok; 0 алдаа |
+| Хэвтээ гүйлтийн матриц (apex): 17 хуудас × 1440/390/360 px × light/dark = 102 шалгалт | 0 хэвтээ гүйлт, 0 timeout; дэвсгэр: гэрэлт rgb(238,244,251), харанхуй rgb(8,20,38) |
+| Нөөц хаягууд | `baganuurzar-22851.web.app`, `baganuurzar.pages.dev`, `baganuurzar.netlify.app` — бүгд 200 |
+
+Тэмдэглэл: Firebase console дээр сертификатын төлөв хэсэг хугацаанд «Minting certificate / propagating» хэвээр харагдаж болно — энэ нь сертификат CDN-үүд рүү тархаж байгаа хэвийн үйл явц; сайт ажиллаж байна. Домэйн идэвхжсэний дараа Firebase-ийн CDN кэшэд (Сингапур) хуучин «Site Not Found» 404 хариу язгуур `/` зам дээр түр үлдсэн тул дахин `firebase deploy` хийж кэшийг шинэчлэв — дараа нь `curl`-аар шалгахад `/` болон 17 хуудас бүгд 200, байхгүй хаяг 404 (`404.html`), `http://` → 301 `https://` болов.
+
+---
+
+## 14. Үе 8 — Сервертэй чат, категори, хайлтын сайжруулалт (хийгдсэн)
+
+2026-12-27. SQL: `supabase/PHASE8_SETUP.sql` (нэг удаа Supabase SQL Editor-т ажиллуулсан).
+
+### 14.1 Мессеж / чат
+**Хүснэгтүүд**
+- `conversations(id, ad_id → ads, buyer_id → profiles, seller_id → profiles, created_at, updated_at)` — `unique(ad_id, buyer_id, seller_id)`; нэг зар + нэг худалдан авагчид нэг л харилцаа.
+- `messages(id, conversation_id → conversations, sender_id → profiles, body 1..2000 тэмдэгт, created_at, read_at)`.
+- Индексүүд: `conversations_buyer_idx`, `conversations_seller_idx`, `conversations_ad_idx`, `messages_conv_idx(conversation_id, id)`, `messages_unread_idx`.
+
+**RLS ба эрх**
+- Хоёр хүснэгтэд RLS асаалттай. Client-ээс шууд insert/update БАЙХГҮЙ (`revoke all ... from anon, authenticated; grant select ... to authenticated`).
+- `conversations_select`: зөвхөн `buyer_id = auth.uid()` эсвэл `seller_id = auth.uid()` эсвэл админ.
+- `messages_select`: зөвхөн өөрийн оролцсон харилцааны мессеж.
+- Бүх бичилт RPC-ээр (security definer) зохих шалгалттай явагдана; гуравдагч хэрэглэгч харилцааг үзэх/бичих оролдлогод 403 «Энэ харилцааг үзэх эрхгүй».
+
+**RPC**
+| RPC | Үйлдэл |
+|---|---|
+| `start_conversation(p_ad)` | Идэвхтэй зарын эзэнтэй харилцаа нээх/байгаа бол буцаах; өөрийн зард 403 «Өөрийн зарт мессеж бичихгүй» |
+| `my_conversations()` | Миний харилцаанууд: зарын гарчиг/үнэ/зураг/төлөв, нөгөө талын нэр, сүүлийн мессеж, уншаагүй тоо, `updated_at`-ээр эрэмбэлсэн |
+| `conversation_messages(p_conv, p_after=0)` | Харилцааны толгой мэдээлэл + мессежүүд (`mine` тэмдэгтэй); `p_after>0` бол зөвхөн шинэ (poll-д) |
+| `send_message(p_conv, p_body)` | Хоосон/2000+-т тэмдэгтийг татгалзана; мессеж хадгалаад `conversations.updated_at` шинэчилнэ; хүлээн авагчид `notifications` мөр (`💬 Нэр · «Зар»: …`) |
+| `mark_conversation_read(p_conv)` | Надад ирсэн уншаагүй мессежийг `read_at` болгоно, тоог буцаана |
+| `unread_messages_count()` | Нийт уншаагүй мессежийн тоо (толгойн badge) |
+
+**Frontend**
+- `messages.html`: нэвтрээгүй бол урилга (Нэвтрэх/Бүртгүүлэх/Зар үзэх); нэвтэрсэн бол зүүн талд харилцааны жагсаалт, баруун талд чат (desktop ≥821px); ≤820px нэг баганатай, буцах товчтой.
+- `assets/js/messages.js`: `boot("messages")` → `my_conversations` → `?c=id` бол шууд нээх; 5 секунд тутам poll (хуудас нуугдмал үед зогсоно); мессеж ирэхэд автоматаар уншсан болгох; Enter илгээнэ, Shift+Enter шинэ мөр; «Хүргэгдсэн/Уншсан» төлөв.
+- `core.js`: толгойд «Мессеж» цэс + дугтуй товч (`#msgBtn`, `#msgCount`, `.has`), `msgUnread`, `loadUserData`-д `unread_messages_count`, `updateMsgCount()`; 600px-ээс доош уншаагүй байхгүй үед товчийг нуух, байвал avatar нэрээ хураана.
+- `ui.js`: зарын дэлгэрэнгүйд (өөрийн бус зар) «Мессеж бичих» товч → `start_conversation` → `messages.html?c=…`; нэвтрээгүй бол login руу.
+- `style.css` §26: `.msgwrap`, `.msgside`, `.conv*`, `.chatpane`, `.chathead`, `.msgs`, `.m/.m.me`, `.msgin`, `#msgBtn` — бүх өнгө токеноор (light/dark аль алинд ажиллана).
+
+### 14.2 Категори
+- `categories(cat pk, icon, subs jsonb, sort, active)` — 13 ангилал, `subs` нь 1/2/3-р түвшний мод (`core.js`-ийн `CATS/SUBS/SUBS2`-тэй ижил бүтэц).
+- RLS: `active` мөрүүд anon+authenticated уншина; `get_categories()` RPC нь `[{cat, icon, subs}]` буцаана.
+- `core.js`: `loadCategories()` boot үед серверээс ачаалж `CATS/SUBS/SUBS2`-г шинэчилнэ; серверт холбогдоогүй бол код доторх хуулбар хэвээр ажиллана.
+
+### 14.3 Хайлтын чанар
+- `mongol_norm` v3: latin→кирилл (`iphone→айфон`, `ipad→айпад`, `macbook→макбук`, `notebook→ноутбук`, `samsung→самсунг`, `xiaomi→сяоми`, `huawei→хуавэй`, `hyundai→хьюндай`) + орос/монгол хослол (`бууз→банш`, `холодильник→хөргөгч`, `телевизор→тв`, `телефон→утас`), дараа нь үсгийн хөрвүүлэлт (`ё→е, ө→о, ү→у, ъ/ь→зай, й→и`).
+- `ads_search_fts` (GIN) болон `ads_title_trgm` индексүүд шинэ нормчлолоор дахин байгуулагдсан.
+- `search_ads`: гарчигт хайлтын үг бүтнээр таарсан зар эхэнд (`rel` 0/1; VIP/featured бүлгийн дараа, `new`/`fav` сортод); хариунд `rel` талбар гарахгүй.
+
+### 14.4 Кэш ба шинэчлэлт
+- `firebase.json`: `*.html` → `Cache-Control: no-cache`; `*.js|css` → `public, max-age=31536000, immutable`.
+- Иймд JS/CSS өөрчлөх бүрд HTML дахь `?v=` дугаарыг нэмэгдүүлнэ (Үе 8-д `?v=8`; Үе 9-д 18 хуудас бүгд `?v=9` болсон — §15.4).
+- `assets/` доорх зураг 1 цагийн default кэштэй хэвээр.
+
+### 14.5 Шалгалтын үр дүн (2026-12-27)
+- **Backend (REST, 3 түр хэрэглэгч A/B/C + түр зар 1013):** A↔B харилцаа үүсэх/давхардахгүй, мессеж илгээх/унших/мэдэгдэл авах, `p_after` poll, хоосон/2001 тэмдэгт татгалзах, өөрийн зард 403, C-д бүх харилцаа/мессеж 403/хоосон (RLS), anon шууд хандалт 401 — бүгд зөв.
+- **Хайлт (REST):** приус→[7], 2орөө→[4], угаалга→[3], айфон→[13], бууз→[1,15], samsung→[14] — зөв.
+- **Локал браузер:** нэвтрээгүй урилга, A-аар нэвтэрч харилцааны жагсаалт/урсгал, UI-аар мессеж илгээх, B-ийн хариултыг 5 сек poll-оор авах + автомат «Уншсан», B-д «Мессеж бичих» товч → `messages.html?c=1` шууд нээгдэх, өөрийн зард товч гарахгүй, категори 13 + 3 түвшний select ажиллах — консол алдаа 0.
+- **Хэвтээ гүйлтийн матриц (локал):** 17 хуудас × 1440/390 × light/dark + 360 × light/dark (уншаагүй badge-тай симуляц) — 0 зөрчил; нэг баганатай чат 360/390-д хэвтээ гүйлтгүй, буцах товч/илгээх талбар зөв багтана.
+- **Live (`baganuurzar.ub.mn`):** 17 хуудас 200, шинэ `messages.js`/`style.css?v=8`/`core.js?v=8` ачаалагдав; A-аар нэвтэрч live дээр мессеж илгээх → B-д unread=1, B уншиж хариулах → A-ийн дэлгэцэд poll-оор шинэ мессеж + «Уншсан» төлөв; толгойн badge (2→0), мэдэгдлийн хуудаст 💬 мөрүүд; light/dark харагдац; live матриц 17 хуудас × 1440/light, 390/dark(badge-тай) — 0 зөрчил, консол 0.
+- **Цэвэрлэгээ:** түр хэрэглэгч A/B/C, зар 1013, харилцаа/мессеж/мэдэгдэл бүгд устсан; буцаж `auth.users=1` (admin `baganuurzar@gmail.com`), `profiles=1`, `ads=16`, `conversations=0`, `messages=0`, `notifications=0`, `wallets=1`, `favorites=0`; `qa8.*` нэвтрэх боломжгүй (400).
+- **Хойшлуулсан:** QPay жинхэнэ төлбөр (merchant данс шаардлагатай), SMS OTP (SMS нийлүүлэгчийн данс шаардлагатай) — данс нээгдсний дараа.
+
+---
+
+## 15. Үе 9 — Нууц үг сэргээх/солих, зарын хугацаа, хайлтын typo + санал (хийгдсэн)
+
+2026-12-27. SQL: `supabase/PHASE9_SETUP.sql` (Supabase SQL Editor-т нэг удаа ажиллуулсан). Сайт одоо **18 хуудас** (`reset-password.html` нэмэгдсэн), бүх HTML дээр `?v=9`.
+
+### 15.1 Нууц үг сэргээх ба солих (a)
+- **`login.html`**: нууц үгийн талбарын доор «Нууц үгээ мартсан уу?» холбоос; дарвал нэвтрэх хэлбэрийн оронд `#forgotForm` (имэйл + «Сэргээх линк илгээх» + «← Нэвтрэх рүү буцах») гарна. Имэйл хэлбэрийг client дээр шалгаад `SB.auth.resetPasswordForEmail(email, {redirectTo: reset-password.html})` дуудна. Хариунаас үл хамааран «Хэрэв энэ имэйл бүртгэлтэй бол сэргээх линк илгээгдлээ…» гэсэн төвийг сахисан мэдэгдэл өгнө (имэйл бүртгэлтэй эсэхийг задруулахгүй).
+- **`reset-password.html` + `assets/js/reset.js`** (шинэ): Supabase-ийн сэргээх линк `#access_token=…&refresh_token=…&type=recovery` хэлбэрээр ирдэг тул хаягийн hash-ийг уншиж `SB.auth.setSession()` хийгээд hash-ийг цэвэрлэнэ. Дараа нь «Шинэ нууц үг» + «давтах» хэлбэр (≥6 тэмдэгт, таарах ёстой) харуулна; `SB.auth.updateUser({password})` → `signOut()` → `flash("Нууц үг амжилттай шинэчлэгдлээ…")` → `login.html`.
+- Алдааны төлөвүүд: (1) линк огт байхгүй бол «Нууц үг сэргээх линк шаардлагатай»; (2) `#error=…` эсвэл `setSession` алдаатай бол «Линк хүчингүй эсвэл хугацаа нь дууссан байна» — хоёуланд «Нэвтрэх хуудас руу» / «Нүүр хуудас» товчтой.
+- **`profile.html` + `assets/js/profile.js`**: профайлын доод хэсэгт «НУУЦ ҮГ СОЛИХ» хэлбэр (`#pwCur`, `#pwNew`, `#pwNew2`). Одоогийн нууц үгийг `signInWithPassword`-оор баталгаажуулна (буруу бол талбар `.bad` + «Одоогийн нууц үг буруу байна»), шинийг ≥6 тэмдэгт/таарах/хуучинаас ялгаатай эсэхийг шалгаад `updateUser({password})` хийнэ. `profile.html`-д `auth.js` холбогдсон (өмнө байгаагүй).
+- `auth.js` `authErr()`: rate-limit текст (`rate limit|too many|security purposes|only request this`) + «should be different» («Шинэ нууц үг одоогийнхоос ялгаатай байх ёстой») нэмэгдсэн.
+
+### 15.2 Зарын хугацаа ба сунгалт (b)
+**Өгөгдлийн сан**
+- `ads.expires_at timestamptz not null default (now() + interval '30 days')`, индекс `ads_expire_idx`. Хуучин бүх зард `now()+30 хоног` оноосон.
+- `ads_select` policy: `(status = 'active' and expires_at > now()) or owner = auth.uid() or is_admin()` — хугацаа дууссан зарыг зөвхөн эзэн (болон админ) харна; бусдад жагсаалт, хайлт, дэлгүүр, «Төстэй зарууд»-аас нуугдана.
+- `guard_ad_fields()`: INSERT үед `expires_at = now()+30d`; UPDATE үед `expires_at`-ыг хуучнаар нь тогтооно (клиент шууд сунгах/өөрчлөх боломжгүй; `app.ad_bypass` эсвэл админ л тойрно).
+- `bump_ad(p_ad)` (24 цагийн хязгаар хэвээр): шинэчлэхэд `bumped_at = now()`, `expires_at = now()+30d`.
+- `set_ad_status(p_ad, p_hidden)`: «Дахин нийтлэх» үед `bumped_at = now()`, `expires_at = now()+30d`.
+- `renew_ad(p_ad bigint) returns public.ads` (authenticated): эзэн эсвэл админ; `status='active'` байх ёстой (нуугдсан бол «Нуугдсан зарыг эхлээд «Дахин нийтлэх» товчоор сэргээнэ үү»); 27-оос дээш хоног үлдсэн бол «Зар сунгах шаардлагагүй — хугацаа дуусахад N хоног үлдсэн байна»; амжилттай бол `expires_at = now()+30d, bumped_at = now()`; мэдэгдэл (`notifications`) үүсгэнэ.
+
+**Frontend**
+- `core.js`: `rowToAd`-д `bumpedAt`, `expiresAt`; тогтмол `AD_DAYS=30`, `RENEW_SOON_DAYS=3`; `adExpired(a)`, `adDaysLeft(a)`, `adRenewSoon(a)`.
+- `ui.js`: `card()` — хугацаа дууссан зард «Хугацаа дууссан» шошго + `.hid`; `detailHTML()` — эзэнд «Хугацаа: … хүртэл» эсвэл улаан «Хугацаа дууссан (…)»; хугацаа дуусах/дуусахад 3 хоног буюу түүнээс бага үлдсэн үед алтан «Сунгах (30 хоног)»/«Хугацаа сунгах (30 хоног)» товч; дууссан зард «Шинэчлэх», «VIP болгох» товч гарахгүй; шинэ `renewAd(id)` → `renew_ad` RPC. `shops()`, `similar()` — дууссан зарыг хассан.
+- `my-ads.js`: шошгоны дараалал — Нуугдсан → Хугацаа дууссан → «N хоног үлдсэн» (≤3 хоног) → VIP; мөрөнд «Дуусах: огноо» / «Хугацаа дууссан: огноо»; дууссан/удахгүй дуусах үед «Сунгах» (алтан) товч, эс бөгөөс «Шинэчлэх»; дууссан зард VIP холбоосгүй.
+- `browse.js`, `home.js`, `favorites.js`, `wallet.js`, `listing.js`: жагсаалт/слайдер/дуртай/хэтэвч/дэлгэрэнгүйд дууссан зарыг харуулахгүй; `listing.html?id=` дууссан зар эзэндээ харагдана, бусдад «Зар олдсонгүй»; үзсэн тоо дууссан зард нэмэгдэхгүй.
+- `profile.js`: «Идэвхтэй зар» тоонд дууссан зарыг оруулахгүй.
+
+### 15.3 Хайлтын typo tolerance ба autocomplete (c)
+- `create extension fuzzystrmatch with schema extensions` (levenshtein; `pg_trgm` нь өмнөх үеэс байсан).
+- `mongol_typo_match(p_q, p_text)`: `mongol_norm`-оор нормчилж, үгүүдэд хуваана; хайлтын 4+ үсэгт үг бүрд эхний үсэг нь ижил, урт нь 3+ үсэгтэй текст үг олдох бөгөөд levenshtein зай ≤1 (8+ үсэгт үгэнд ≤2) байвал true.
+- `search_ads(...)` (ижил гарын үсэг, дахин бичигдсэн): `rel` 0 = нормчилсон гарчигт дэд мөр таарсан; 1 = `mongol_typo_match`; 2 = бусад; текст таарцалд `word_similarity(...) >= 0.5 or mongol_typo_match(...)` нэмэгдсэн; бусдын зард `status='active' and expires_at > now()` шалгалт нэмэгдсэн (хугацаа дууссан зар хайлтад гарахгүй).
+- `search_suggest(p_q default '', p_limit default 6) returns jsonb` (security definer, stable, anon+authenticated): идэвхтэй, хугацаа дуусаагүй заруудаас `[{id, title, price, cat, sub, area, img}]`; зэрэглэл: 0 = эхээс, 1 = дэд мөр, 2 = typo, 3 = word_similarity≥0.5 (4+ үсэг), 4 = FTS (`websearch_to_tsquery('simple', …)`), 5 = бусад; 2-оос доош үсэгт хоосон; хамгийн ихдээ 10.
+- `core.js` `initSearchSuggest()`: `form.search` доторх `#q`-д 180 мс debounce-тэй санал (2+ тэмдэгт), цонхыг `document.body`-д `position:fixed`-ээр (`#sugBox.sugbox`, `.search`-ийн clip-path-оос болж дотор нь хийхгүй) байрлуулна; `.sugh` толгой + `.sug` мөрүүд (жижиг зураг, гарчиг, дэд ангилал/байршил, үнэ); ↑/↓ сонголт, Enter → `listing.html?id=…`, Esc хаалт, гадна дарвал хаалт, scroll/resize-д байрлал шинэчлэгдэнэ; ARIA combobox/listbox.
+- `style.css` §27: `.sugbox`, `.sugh`, `.sug*`, `.sugt`, `.sugp`, `.dmeta span.expm` (light/dark).
+
+### 15.4 Файл ба кэш
+- Шинэ: `reset-password.html`, `assets/js/reset.js`, `supabase/PHASE9_SETUP.sql`.
+- Өөрчлөгдсөн: `login.html`, `profile.html`, `core.js`, `ui.js`, `browse.js`, `my-ads.js`, `listing.js`, `home.js`, `wallet.js`, `favorites.js`, `profile.js`, `auth.js`, `style.css`.
+- 18 HTML бүгд `?v=9`; `firebase.json` кэш дүрэм хэвээр (`*.html` no-cache, `*.js|css` immutable).
+
+### 15.5 Шалгалтын үр дүн (2026-12-27)
+- **Backend (REST, түр хэрэглэгч `qa9.a@example.com`, түр зар 1014):** 'прийус'→[7], 'самсун'→[14], 'приус'→[7], 'бууз'→[1,15], 'айфон'→[13], 'утас'→[14,13], 'машин'→[16,7,3], 'тойота приус'→[7], 'телефон'→[14,13], 'компьютер'→[14,13], 'хөргөгч'/'хөргөч'→0; suggest: 'при'→id7, 'прий'→id7, 'сам'→id14, 'буу'→[], 'хө'→id12. `renew_ad`: anon 401; эзэн амжилттай (expires +30d, bumped=now); дахин дуудахад «Зар сунгах шаардлагагүй — …30 хоног үлдсэн»; bump дараа нь 24 цагийн хязгаар; нуугдсан зард «Нуугдсан зарыг эхлээд «Дахин нийтлэх»…»; дахин нийтлэхэд expires мөн +30d. Хугацаа дууссан зар anon-д харагдахгүй (RLS), эзэнд харагдана; client PATCH `expires_at`/`bumped_at` guard-аар хориглогдоно.
+- **Локал браузер (`file://`):** index autocomplete 'прий' → «Приус 30 зарна», ↓+Enter → `listing.html?id=7`; Esc хаалт; 360/light, 390/dark iframe-д санал цонх багтана (left 16, right 334/364), хэвтээ гүйлтгүй, харанхуйд тод. search 'самсун' → санал + 1 үр дүн (Samsung), 'прий' → «Приус 30 зарна». login: «Нууц үгээ мартсан уу?» → хэлбэр солигдох/буцах; буруу имэйл «Зөв имэйл хаяг оруулна уу»; `example.com` хаягт Supabase «Email address … is invalid» гэж татгалзсан (туршилтын домэйн); `@baganuurzar.ub.mn` хаягт амжилтын мэдэгдэл. profile: буруу одоогийн нууц үг → «Одоогийн нууц үг буруу байна»; таарахгүй → «…давталт таарахгүй байна»; 3 тэмдэгт → «…6 тэмдэгт байх ёстой»; зөв солиход «Нууц үг амжилттай солигдлоо», хуучин нууц үг 400, шинэ 200. reset-password: hashгүй → «линк шаардлагатай»; `#error=…` → «Линк хүчингүй…»; recovery hash → хэлбэр + hash цэвэрлэгдэх; таарахгүй давталт; амжилттай → `login.html` + flash toast 2.6 сек харагдана; хуучин нууц үг 400, шинэ 200. Хугацаа дууссан зар: my-ads «Хугацаа дууссан» шошго + «Сунгах»; listing (эзэн) улаан чип + «Сунгах (30 хоног)»; «2 хоног үлдсэн» шошго + «Сунгах»; Сунгасны дараа toast, meta «Хугацаа: 2027.01.26 хүртэл», anon дахин харна; «Шинэчлэх» → «Зар 24 цагт нэг удаа шинэчлэгдэнэ…».
+- **Хэвтээ гүйлтийн матриц (локал):** 18 хуудас (17 + `reset-password`) × 1440/390 × light/dark = 72 ачаалалт — 0 зөрчил, 0 timeout, консол 0 алдаа.
+- **Live (`baganuurzar.ub.mn`):** deploy 40 файл (5 `.gitkeep` ignore); 18 хуудас + www + `?v=9` бүх asset 200; index санал ('прий' → Приус; ↓↓+Enter → `listing.html?id=7`), search 'самсун' → санал + 1 үр дүн; profile нууц үг солих (toast, хуучин 400/шинэ 200); reset-password гурван төлөв + recovery hash-аар шинэ нууц үг тавих (toast «toast show», login руу шилжих, хуучин 400/шинэ 200); зар 1014-ийг SQL-ээр хугацаа дуусгаж listing дээр улаан чип + «Сунгах (30 хоног)» → амжилттай, anon дахин харна; өөрчлөгдсөн 7 хуудас × 1440/390 × light/dark = 28 ачаалалт — 0 зөрчил, консол 0.
+- **Цэвэрлэгээ:** `qa9.a@example.com` + зар 1014 (каскадаар) устсан; `auth.users=2`, `profiles=2`, `ads=17`, `wallets=2`, `notifications=1`, `favorites=0`, `conversations=0`, `messages=0`. DB-д үлдсэн 2 дахь хэрэглэгч (`desof09@gmail.com`) + түүний «Iphone 17promax zarna» зар (1015) + мэдэгдэл нь туршилтын үеэр бүртгүүлсэн **жинхэнэ хэрэглэгч** тул хөндөөгүй. Anon: 17 зар (16 seed + 1015), 'прий' саналд зөвхөн id 7.
+- **Тэмдэглэл:** Supabase-ийн built-in SMTP (free) нь имэйл илгээх давтамжийг хязгаарладаг (цагт цөөн имэйл) ба `example.com` хаягийг recover endpoint дээр «invalid» гэж татгалздаг — жинхэнэ хэрэглэгчийн имэйлд асуудалгүй; олон хэрэглэгч болбол custom SMTP (Resend/Postmark/SendGrid) тохируулахыг зөвлөнө. «Нууц үгээ мартсан» имэйлийн бодит ирэлтийг (инбокс) энэ удаад шалгаагүй (туршилтын хаяг руу имэйл очих боломжгүй); recovery линкийн бүтэн урсгалыг Supabase-ийн буцаасан token-оор симуляц хийж баталсан. **Шинэчлэл (2026-12-28):** custom SMTP (Gmail) тохируулж, имэйлийн бодит ирэлт + линк + нууц үг сэргээх урсгалыг бүрэн баталсан — §17.4-ийг үз.
+- **Хойшлуулсан хэвээр:** QPay жинхэнэ төлбөр, SMS OTP.
+
+---
+
+## 16. Үе 10 — Gmail/Facebook нэвтрэлт, бүртгэлээс утас хассан (хийгдсэн)
+
+2026-12-27. SQL шаардахгүй (зөвхөн тохиргоо + frontend). Сайт **18 хуудас**, бүх HTML дээр `?v=11`.
+
+### 16.1 Gmail (Google OAuth) — бүрэн идэвхтэй
+- **Google Cloud** project `Baganuur Zar` (ID `baganuur-zar`, дугаар `329045443339`) — `baganuurzar@gmail.com` аккаунтаар үүсгэсэн; Google Cloud Platform-ийн Terms of Service болон Google API Services User Data Policy-г энэ аккаунтаар зөвшөөрсөн (billing идэвхжээгүй, үнэгүй).
+- **Google Auth Platform**: App name «БАГАНУУРЫН ЗАР»; user support / developer contact `baganuurzar@gmail.com`; User type External; publishing status **In production** (test user жагсаалт шаардахгүй); home page `https://baganuurzar.ub.mn`; privacy policy `https://baganuurzar.ub.mn/safety.html`.
+- **OAuth 2.0 Client ID** «Baganuur Zar Web» (Web application): Authorised JavaScript origins `https://baganuurzar.ub.mn`, `https://www.baganuurzar.ub.mn`; Authorised redirect URI `https://qwcdxcgxdhpaaazfouja.supabase.co/auth/v1/callback`.
+- **Supabase** → Authentication → Sign In / Providers → Google: Client ID/Secret оруулж ENABLED; URL Configuration: Site URL `https://baganuurzar.ub.mn`, redirect allowlist (`baganuurzar.ub.mn/**`, `www.baganuurzar.ub.mn/**`, `baganuurzar-22851.web.app/**`, `baganuurzar.pages.dev/**`, `baganuurzar.netlify.app/**`) хэвээр; «Confirm email» OFF, «Allow new users to sign up» ON.
+- Client ID/Secret-ийг док/кодонд бичээгүй (зөвхөн Supabase-д). Ижил Gmail-ээр имэйл/нууц үгээр бүртгэлтэй хэрэглэгч Gmail-ээр нэвтрэхэд GoTrue identity-г автоматаар холбоно (`auth.identities`-д `google` нэмэгдэж, шинэ хэрэглэгч үүсэхгүй).
+
+### 16.2 Facebook — идэвхтэй, апп «Unpublished» (Development) горимд (2026-12-27)
+- Meta for Developers бүртгэл `lantuulantuu@yahoo.com` (Nick)-ээр үүсгэсэн: Meta Platform Terms + Developer Policies зөвшөөрсөн, утасны дугаараар баталгаажуулсан (хэрэглэгч өөрөө), Contact info `lantuulantuu@yahoo.com` (аппын contact email-ийг `baganuurzar@gmail.com` болгож сольсон), role Developer.
+- Апп: **«БАГАНУУРЫН ЗАР»**, App ID `2114403892610187`; Use case «Authenticate and request data from users with Facebook Login»; Business portfolio холбоогүй; App Secret зөвхөн Supabase-д (док/кодонд бичээгүй).
+- App settings → Basic: App domain `baganuurzar.ub.mn`; Privacy policy URL `https://baganuurzar.ub.mn/safety.html`; User data deletion = Data deletion instructions URL `https://baganuurzar.ub.mn/safety.html`.
+- Facebook Login → Settings: Client OAuth login ON, Web OAuth login ON, Enforce HTTPS ON, Strict Mode for redirect URIs ON, Valid OAuth Redirect URIs = `https://qwcdxcgxdhpaaazfouja.supabase.co/auth/v1/callback`.
+- Permissions: `public_profile` (автоматаар), `email` → **Ready for testing**. (Эхэндээ `email` нэмэгдээгүй байсан тул Facebook «Invalid Scopes: email» гэж харуулсан — Add хийсний дараа арилсан.)
+- Supabase → Sign In / Providers → Facebook: App ID/Secret оруулж ENABLED → `/auth/v1/settings` → `external.facebook: true`.
+- **Live туршилт:** `login.html` → Facebook товч → `facebook.com/dialog/oauth` → зөвшөөрлийн хуудас («БАГАНУУРЫН ЗАР is requesting access to: Name and profile picture, Email address», «Continue as Nick») → `login.html#access_token…` → `index.html`, toast «Тавтай морил, Nick Lond!». Session: `lantuulantuu@yahoo.com`, provider `facebook`, нэр «Nick Lond». DB: шинэ хэрэглэгч үүссэн (role `user`, утасгүй); нийт `auth.users=5` (baganuurzar email+google, desof09 email, dushluantuu@gmail.com google, lantuulantuu@yahoo.com facebook).
+- **Хязгаар:** апп **Unpublished (Development)** горимд байгаа тул зөвхөн аппын админ/тэст хэрэглэгч Facebook-ээр нэвтэрч чадна. Нийтэд нээхийн тулд Meta-гийн **Publish (Go Live)** шаардлагатай бөгөөд Publish товч идэвхгүй — Meta «Business verification» + «App Review» (email permission-ы advanced access; App Review маягт: Verification, App settings, Allowed usage, Data handling, Reviewer instructions) шаардаж байна. Энэ нь бизнесийн баталгаажуулалт болон дэлгэцийн бичлэг шаарддаг Meta-гийн гараар шалгадаг процесс тул хэрэглэгчийн шийдвэрээр хойшлуулсан.
+- Апп Live болмогц код өөрчлөх шаардлагагүй — товч шууд ажиллана. Provider идэвхгүй үед товч дарвал `GET /auth/v1/settings`-ээр шалгаад «Энэ нэвтрэх арга одоогоор идэвхгүй байна. Имэйл, нууц үгээр нэвтэрнэ үү» гэсэн toast өгнө (өмнө нь Supabase-ийн түүхий JSON 400 хуудас руу шилждэг байсан).
+- **Бизнес баталгаажуулалт (2026-12-27 илгээсэн → 2026-12-28 Meta татгалзсан, «Needs more information»):** Meta Business портфолио «Багануурын ЗАР» (ID `1849256806333784`; холбоо барих: Nick Lond, `baganuurzar@gmail.com`) үүссэн. Business Settings → Security Center → Business Verification → «Verify your business»: улс Монгол, бизнесийн төрөл Sole Proprietorship (хувиараа бизнес эрхлэгч), албан ёсоор бүртгэлгүй, бизнесийн нэр «Багануурын ЗАР» (нэмэлт нэр «БАГАНУУРЫН ЗАР»), хаяг/утас хэрэглэгч өөрөө оруулсан (док-д бичээгүй). Meta албан ёсны бүртгэлээс таарлыг олсонгүй → «Upload documents» шаардсан: Business Bank Statement / Business Registration or License Document / Business Tax Document / Certificate/Articles of Incorporation; баримт дээр «Багануурын ЗАР» нэр байх ёстой, хугацаа дуустаагүй, `.jpg/.png/.pdf`; Meta-гийн тусламжийн хуудасны дэмжигдэх хэлний жагсаалтад монгол хэл байхгүй (албан ёсны тамгатай англи орчуулга хэрэгтэй). Хэрэглэгчийн заавраар («ene») Датакoм ХХК-ийн домэйн `baganuurzar.ub.mn`-ийн төлбөрийн нэхэмжлэх № 202135 (2026-12-27, 27,500₮, QPay, тамгатай) PNG-г хоёр slot-д (Verify legal business name + Verify phone number) «Business Registration or License Document» төрлөөр хавсаргаж, «Did your document include your business phone number?» асуултад **No** гэж хариулсан → Next → «Confirm phone number» → **Send text** → SMS код хэрэглэгчийн утсанд илгээгдсэн (60 мин хүчинтэй) → хэрэглэгч кодыг цонхонд өөрөө оруулсан → «Information submitted — Thanks for submitting your info» («~2 business days to review») → Done → Security Center-д «Verification for Багануурын ЗАР» → **In review**. **Үр дүн (2026-12-28):** Meta татгалзсан — «We weren't able to verify your business using the information provided» / «Needs more information»; Learn more → «Details & next steps» цонх: «The document submitted to verify the legal business name Багануурын ЗАР isn't an accepted type» (ник хаяг, утасны хувьд ч мөн адил) → Certificates/Articles of Incorporation, Business Licenses/Permits, Bank Statements/Bank Letters, эсвэл Utility Bills (ус, хий, цахилгаан, утасны төлбөр) шаардаж, тэдгээр дээр «Багануурын ЗАР» нэр (+ хаяг, утас) байх ёстой; «Continue» товчоор дахин оролдож болно. Дараагийн алхам (2026-12-28-нд судлав): `dan.gov.mn` = **ДАН** (`sso.gov.mn`) үндэсний танилт нэвтрэлтийн систем — бизнесийн бүртгэл биш; зөвхөн `etax.mta.mn`, `e-business.mn`, `e-Mongolia` зэрэг төрийн үйлчилгээнд нэвтрэхэд хэрэглэнэ (РД + өөрийн нэр дээрх утас руу SMS 130092, банкны эрх, тоон гарын үсэг эсвэл царай танилтаар; цахимаар, шууд). **Хувь хүн татвар төлөгчөөр бүртгүүлэх:** `etax.mta.mn` («Хувь хүн» → хүсэлт илгээх → SMS/имэйлээр нэвтрэх нэр, нууц үг; цахимаар, тухайн өдөртөө; хялбаршуулсан 1% горимын хүсэлтийг мөн `etax.mta.mn`-ээр 2026-12-31 хүртэл илгээнэ). **Хуулийн этгээд (ХХК г.м.):** `e-business.mn` / УБЕГ; хуулиар 2 ажлын өдөрт шийдвэр (гадаад хөрөнгө оруулалттай — 5), нэр баталгаажуулалт, тамгын хураамж. **Анхаар:** Meta-гийн хүлээн авах баримтын төрөлд татварын бүртгэл/лавлагаа шууд ороогүй — Certificates/Articles of Incorporation, Business License/Permit, Bank Statement/Bank Letter эсвэл «Багануурын ЗАР» нэр (+хаяг, утас) бүхий Utility Bill байх ёстой; баримт дээрх нэр Meta-д оруулсан бизнесийн нэртэй таарах ёстой. **Дахин илгээх хугацаа:** Meta албан ёсны хязгаар зарлаагүй, «Continue» нээлттэй; шалгалт ихэвчлэн ~2 ажлын өдөр (заримдаа 14 ажлын өдөр хүртэл); ижил баримтыг давтан илгээх нь ихэвчлэн мөн адил үр дүнтэй тул шинэ баримт бэлтгэсний дараа илгээнэ. Батлагдвал дараа нь App Review (email advanced access) шаардана.
+
+### 16.3 Frontend өөрчлөлт
+- **`assets/js/auth.js`**:
+  - `socialLogin(id)`: `!SB` шалгалт → товчнуудыг түр disable → `fetch(SUPABASE_URL + "/auth/v1/settings", {headers:{apikey}})`-ээр `external[provider] === false` эсэхийг шалгана (false бол toast + буцаана) → `sessionStorage.bgz4_oauth_next = nextUrl()` → `SB.auth.signInWithOAuth({provider, options:{redirectTo: <origin>/login.html}})`; алдаа гарвал `authErr(err)` toast, товчнууд сэргэнэ.
+  - `authErr()`: «provider is not enabled / unsupported provider / validation_failed» → «Энэ нэвтрэх арга одоогоор идэвхгүй байна…»; oauth/popup → «Нэвтрэх цонхыг нээж чадсангүй…».
+  - Бүртгэл: `rPhone`-той холбоотой бүх код хасагдсан; `signUp({email, password, options:{data:{name}}})`.
+- **`assets/js/core.js`**:
+  - `oauthNext()` + `applyAuthHash()`: `boot()`-ийн эхэнд (loadSession-ээс өмнө) `location.hash`-ийг шалгана. `#access_token=…&refresh_token=…` (implicit flow) бол `SB.auth.setSession()` → `history.replaceState`-ээр hash цэвэрлэх → `flash("Тавтай морил, <нэр>!")` → `location.replace(oauthNext())` (`bgz4_oauth_next` буюу `index.html`). `#error=…` бол hash цэвэрлээд toast: provider идэвхгүй / «Нэвтрэх үйлдэл цуцлагдсан байна» / «Нэвтрэхэд алдаа гарлаа…». `reset-password.html`-ийг алгасна (`reset.js` өөрөө боловсруулна).
+  - `loadSession()`: профайлын нэр байхгүй үед `user_metadata.full_name` → `user_metadata.name` → «Хэрэглэгч».
+- **`register.html`**: «Утас» талбар (`#rPhone`) хасагдсан — зөвхөн Нэр*, Имэйл*, Нууц үг*. Утас зөвхөн профайл дээр (заавал бус).
+- **`login.html`**: бүтэц хэвээр (Gmail/Facebook товч, «эсвэл» хуваагч, имэйл/нууц үг хэлбэр, нууц үг сэргээх).
+- Бүх 18 HTML `?v=11` (`auth.js`, `core.js` өөрчлөгдсөн).
+
+### 16.4 Шалгалтын үр дүн (2026-12-27)
+- **Локал (`file://`):** `register.html` — `#rPhone` байхгүй, 3 талбар; `qa10.a@baganuurzar.ub.mn`-ээр бүртгүүлэхэд «Бүртгүүллээ. Тавтай морил, QA Test10!» toast + `index.html` руу шилжиж нэвтэрсэн. OAuth callback симуляц (бодит session token-оор `login.html#access_token=…&refresh_token=…&type=bearer`): hash цэвэрлэгдэж, toast «Тавтай морил, QA Test10!», `index.html` (эсвэл `bgz4_oauth_next=favorites.html` үед `favorites.html`) руу шилжиж нэвтэрсэн. Алдааны hash: `#error=access_denied…` → «Нэвтрэх үйлдэл цуцлагдсан байна»; `#error=validation_failed…provider is not enabled` → «Энэ нэвтрэх арга одоогоор идэвхгүй байна…». `reset-password.html` recovery hash хэвээр ажиллаж «Шинэ нууц үг» хэлбэр гарна. Gmail товч → Google-ийн бүртгэл сонгох цонх («continue to БАГАНУУРЫН ЗАР»). Хэвтээ гүйлтийн матриц: 18 хуудас × 1440/390 × light/dark = 72 ачаалалт — 0 зөрчил, 0 timeout.
+- **Live (`baganuurzar.ub.mn`):** deploy 40 файл; `login.html`/`register.html` (халт) `?v=11`, `auth.js?v=11`, `core.js?v=11`, `style.css?v=11` — 200; `register.html` дээр утасны талбар байхгүй. Facebook товч → хуудаснаас гарахгүй, «Энэ нэвтрэх арга одоогоор идэвхгүй байна…» toast, товчнууд сэргэнэ. **Gmail бүрэн урсгал:** `login.html` → Gmail товч → Google бүртгэл сонгох («БАГАНУУРЫН ЗАР», Privacy Policy → `safety.html`) → `baganuurzar@gmail.com` → зөвшөөрлийн цонх («qwcdxcgxdhpaaazfouja.supabase.co wants to access your Google Account…») → **Allow** → `login.html#access_token=…` → `index.html` руу шилжиж, toast «Тавтай морил, Baganuur Zar!», хэрэглэгч нэвтэрсэн (`baganuurzar@gmail.com`, role admin). DB: `auth.users=2`, `auth.identities=3` (`baganuurzar@gmail.com` → `email,google`; `desof09@gmail.com` → `email`), `profiles=2`, `ads=17` — шинэ хэрэглэгч үүсээгүй, Google identity хуучин admin аккаунтад холбогдсон. Live matrix: `index, search, profile, login, register, reset-password` × 1440/390 × light/dark = 24 ачаалалт — 0 зөрчил; `login/register/index` консол 0 алдаа.
+- **Facebook бүрэн урсгал (2026-12-27, provider идэвхжсэний дараа):** `login.html` → Facebook товч → `facebook.com/dialog/oauth` («БАГАНУУРЫН ЗАР is requesting access to: Name and profile picture, Email address»; «Continue as Nick») → `login.html#access_token=…` → `index.html`, toast «Тавтай морил, Nick Lond!», hash цэвэрлэгдсэн. Session: `lantuulantuu@yahoo.com`, provider `facebook`, нэр «Nick Lond». DB: шинэ бодит хэрэглэгч `lantuulantuu@yahoo.com` (provider `facebook`, role `user`, утасгүй) үүссэн; мөн `dushluantuu@gmail.com` (Google, «Lantu Dush», 13:53) — хоёулаа бодит аккаунт тул үлдээсэн. `auth.users=5`.
+- **Цэвэрлэгээ:** түр хэрэглэгч `qa10.a@baganuurzar.ub.mn` устсан; одоо `auth.users=5` (бодит: `baganuurzar@gmail.com` email+google admin, `desof09@gmail.com` email, `dushluantuu@gmail.com` google, `lantuulantuu@yahoo.com` facebook). QA хэрэглэгч үлдээгүй.
+- **Тэмдэглэл:** Google-ийн зөвшөөрлийн цонх дээр аппын нэр «qwcdxcgxdhpaaazfouja.supabase.co» гэж харагдана (Supabase-ээр дамжсан OAuth-д хэвийн). Gmail-ээр нэвтэрсэн хэрэглэгчийн `app_metadata.provider` нь анхны бүртгэлийн «email» хэвээр үлддэг (identity нь `google` нэмэгддэг) — нэвтрэлтэд саадгүй. OAuth хэрэглэгчдэд утас байхгүй (`profiles.phone` nullable).
+- **Хойшлуулсан:** Meta аппыг Publish (Go Live) хийх — Business verification (2026-12-27 Датакoм нэхэмжлэхээр илгээсэн → 2026-12-28 Meta татгалзсан: баримт нь хүлээн авах төрөл биш; «Багануурын ЗАР» нэртэй Certificates/Articles of Incorporation, Business License/Permit, Bank Statement/Letter эсвэл Utility Bill шаардлагатай; «Continue»-ээр дахин илгээж болно; `dan.gov.mn` = ДАН нэвтрэлтийн систем (бизнесийн бүртгэл биш) → бүртгэл `etax.mta.mn` (хувь хүн татвар төлөгч, цахимаар, тухайн өдөртөө) эсвэл `e-business.mn`/УБЕГ (хуулийн этгээд, 2 ажлын өдөрт шийдвэр); Meta-гийн хүлээн авах баримт нь гэрчилгээ/банкны захидал/хуулга/Utility Bill байх ёстой, татварын бүртгэл шууд орохгүй байж болно; дахин илгээхэд Meta тогтоосон хугацааны хязгаар байхгүй, шалгалт ~2 ажлын өдөр (14 хүртэл)) + App Review (email advanced access; screencast/Reviewer instructions шаардлагатай; одоогоор зөвхөн аппын админ/тэст хэрэглэгч FB-ээр нэвтэрнэ), QPay жинхэнэ төлбөр, SMS OTP.
+
+## 17. Үе 11 — Facebook товч хассан, Gmail гол товч, нэвтрэх нэр + нууц үгээр бүртгэл (хийгдсэн)
+
+2026-12-28. SQL шаардахгүй (зөвхөн frontend). Сайт **18 хуудас**, бүх HTML дээр `?v=12`. (Шинэчлэл: §17.5-д имэйл буцаж ирсэн — SQL `PHASE12_SETUP.sql` + `?v=13`.)
+
+### 17.1 Юу өөрчлөгдсөн
+- **`login.html`, `register.html`:** Facebook товч хасагдсан; Gmail товч алтан (`btn-gold`) гол товч болсон («Gmail-ээр үргэлжлүүлэх»); бүртгэл болон нэвтрэлт «нэвтрэх нэр + нууц үг»-ээр явагдана. Бүртгэлийн талбарууд: Нэвтрэх нэр*, Нууц үг* (өмнөх «Нэр», «Имэйл» талбарууд хасагдсан). Нэвтрэх хуудас дээр талбарын шошго «Нэвтрэх нэр *», туслах бичиг «Имэйлээр бүртгүүлсэн бол имэйл хаягаа оруулна уу».
+- **Нэвтрэх нэрийн дүрэм:** `^[a-z][a-z0-9_]{2,19}$` — латин жижиг үсэг/тоо/доогуур зураас, эхний тэмдэгт үсэг, 3–20 тэмдэгт. Том үсгээр бичсэн бол автоматаар жижиг болгоно. Хориглосон нэрс: `admin, administrator, baganuurzar, support, moderator, root, system, info`. Нууц үг хамгийн багадаа 6 тэмдэгт.
+- **Дотоод имэйл (shadow email):** Supabase Auth зөвхөн имэйлээр ажилладаг тул нэвтрэх нэрийг `‹нэр›@login.baganuurzar.ub.mn` хаяг руу буулгана (жишээ: `bat_99` → `bat_99@login.baganuurzar.ub.mn`). Давхардлыг `auth.users.email` хамгаална. `user_metadata`: `{name: ‹нэр›, username: ‹нэр›}`; профайлын нэр = нэвтрэх нэр. SQL trigger `handle_new_user` хэвээр (өөрчлөлтгүй; `profiles.email`-д shadow хаяг хадгалагдана, UI-д хасагдана).
+- **`core.js`:** `USER_MAIL_DOMAIN`, `USER_RE`, `RESERVED_USERS`, `userNameToEmail()`, `isShadowEmail()`, `realEmail()` туслахууд нэмэгдсэн; `loadSession()` нь `user.email`-д зөвхөн бодит имэйлийг үлдээж shadow хаягийг нуудаг; `user.username` нэмэгдсэн; OAuth буцах алдааны мессеж «Энэ нэвтрэх арга одоогоор идэвхгүй байна. Нэвтрэх нэр, нууц үгээр нэвтэрнэ үү» болсон.
+- **`auth.js`:** Нэвтрэх талбарт `@` байвал имэйл гэж шууд, байхгүй бол нэвтрэх нэр гэж `@login.baganuurzar.ub.mn` болгож `signInWithPassword` дуудна. `socialLogin()` зөвхөн `google`-г дэмжинэ. `signUp()` shadow имэйлээр; давхардлыг `error` болон `user.identities.length === 0` хоёулаар шалгана. Алдааны мессежүүд: «Нэвтрэх нэр эсвэл нууц үг буруу байна», «Энэ нэвтрэх нэр аль хэдийн бүртгэлтэй байна. Өөр нэр сонгох эсвэл нэвтэрнэ үү».
+- **`profile.js`:** «Нэвтрэх төрөл: Нэвтрэх нэр ба нууц үг · ‹username›»; нууц үг солих нь session-ийн имэйлээр (shadow байсан ч) дахин баталгаажиж ажиллана; «Холбоо барих имэйл» хоосон эхэлнэ.
+- **`admin.js`, `reset.js`:** `realEmail()`-ээр shadow хаягийг нуудаг.
+- **Хуучин хэрэглэгчид:** Имэйл/нууц үгээр бүртгүүлсэн хэрэглэгч (жишээ: админ `baganuurzar@gmail.com`) нэвтрэх талбарт имэйл хаягаа оруулан хэвээр нэвтэрнэ. Gmail (Google OAuth) хэвээр ажиллана.
+- **Хязгаар:** Нэвтрэх нэрээр бүртгүүлсэн хэрэглэгчид бодит имэйл байхгүй тул «Нууц үгээ мартсан уу?» имэйл линк явахгүй — маягтад администратортай холбогдохыг зааварласан. **Шинэчлэл (2026-12-28):** §17.5-д бүртгэлд имэйл буцааж нэмсэн — шинэ хэрэглэгчид бодит имэйлээр бүртгүүлж, сэргээх линк имэйл рүү ирнэ; зөвхөн хуучин нэрээр (shadow) бүртгэсэн аккаунтуудад имэйл байхгүй хэвээр.
+- **Facebook:** Supabase-д provider ENABLED хэвээр (Meta апп болон түүний тохиргоо хөндөгдөөгүй); зөвхөн сайтын UI-аас товчийг хассан. Ирээдүйд шаардлагатай бол буцааж нэмэхэд `socialLogin('facebook')` дэмжигдэхгүй тул `auth.js`-д нэг мөр нэмнэ.
+
+### 17.2 Шалгалтын үр дүн (2026-12-28)
+- **Локал (`file://`):** `register.html` — Gmail алтан товч + «эсвэл нэвтрэх нэрээр»; богино/кирилл/тоогоор эхэлсэн/хориглосон нэрс алдаа өгсөн; том үсэг жижиг болсон; `qa_user1` бүртгэл → шууд нэвтэрч index; профайл «Нэвтрэх төрөл: Нэвтрэх нэр ба нууц үг · qa_user1», shadow хаяг харагдахгүй; Гарах → давхардсан нэр «аль хэдийн бүртгэлтэй»; нэвтрэх хуудас дээр Facebook товчгүй, буруу нууц үг/буруу нэр алдаа; `QA_USER1` том үсгээр амжилттай; бодит имэйлээр (`qa.user2@baganuurzar.ub.mn`) нэвтрэхэд профайл «Имэйл ба нууц үг · qa.user2@…».
+- **Live (`baganuurzar.ub.mn`):** deploy 40 файл; `login.html`/`register.html`/`index.html` 200, бүх холбоос `?v=12`; Facebook үг байхгүй; Gmail товч 1; `auth.js`/`core.js` шинэ агуулгатай.
+- **Live урсгал:** `qa_live28` бүртгэл → шууд нэвтэрч `index.html` (толгойд `qa_live28`) → `profile.html`: «Нэвтрэх төрөл: Нэвтрэх нэр ба нууц үг · qa_live28», `login.baganuurzar` хаяг хаана ч харагдахгүй, холбоо барих имэйл хоосон → Гарах → `login.html` буруу нууц үг «Нэвтрэх нэр эсвэл нууц үг буруу байна» → `QA_LIVE28`/зөв нууц үг амжилттай нэвтэрсэн → давхардсан `qa_live28` бүртгэл «аль хэдийн бүртгэлтэй» → `admin` нэр «ашиглах боломжгүй».
+- **Цэвэрлэгээ:** `qa_live28@login.baganuurzar.ub.mn` `auth.users`-ээс устсан; `CHECK OK total=5 qa=0 orphanwallets=0`.
+- **Zip:** `BAGANUURYN_ZAR_website.zip` — 45 файл, 495,584 байт, forward-slash зам.
+
+### 17.3 Туршилтын заруудын цэвэрлэгээ (2026-12-28)
+- **DB (`ads`):** эзэнгүй 16 жишээ зар (id 1–16, `owner IS NULL`) устгасан; `reports` 1 мөр cascade-ээр устсан; `favorites`, `conversations` (эдгээр зард хамаарах), `wallet_transactions` 0 байсан. Шалгалт: `CHECK ads_total=1 reports=0 favorites=0` — үлдсэн зар нь **id 1015** «Iphone 17promax zarna» (`desof09@gmail.com`-ийн бодит зар), түүний conversation (id 2) хөндөгдөөгүй. REST anon: 1 зар.
+- **Cloudinary (`baganuur/ads`):** 21 байснаас 16 жишээ зарын зураг + 3 QA туршилтын + 1 туршилтын upload (нийт 20) устгасан; зөвхөн 1015-ийн зураг (`cuzxkn1d9phwrqu6dkgu`, 38.23 KB) үлдсэн — фолдер одоо 1 зураг. Зураг 200.
+- **Live:** `index.html?v=12` зөв ачаалагдана; зар 1015 харагдана.
+
+### 17.4 Gmail SMTP — имэйл илгээлт тохируулсан (2026-12-28)
+- **Supabase → Authentication → Emails → SMTP Settings:** custom SMTP **асаалттай**. Sender email `baganuurzar@gmail.com`, Sender name `БАГАНУУРЫН ЗАР`, Host `smtp.gmail.com`, Port `465`, SMTP Username `baganuurzar@gmail.com`. Нууц үг нь Gmail-ийн **app password** — зөвхөн Supabase-д хадгалагдсан; док/код/репо/мессеж-д бичээгүй. Custom SMTP асааснаар Supabase имэйл илгээх давтамжийн хязгаарыг цагт **30** болгож өсгөсөн (built-in SMTP үед цагт ~2–3 байсан).
+- **Google бүртгэл (`baganuurzar@gmail.com`):** 2-шатлалт баталгаажуулалт (2-Step Verification) **асаалттай**; SMTP-д зориулж app password үүсгэсэн. Google-ийн app passwords жагсаалтад эхний ажиллаагүй «Baganuur Zar SMTP» бичлэг үлдсэн (устгаж болно), ажиллаж буй нь «Baganuur Zar SMTP 2».
+- **Имэйл загвар (Authentication → Emails → Templates → Reset password):** монгол хэл рүү сольсон. Subject: `Нууц үг сэргээх — БАГАНУУРЫН ЗАР`. Body: `<h2>Нууц үг сэргээх</h2>` + «БАГАНУУРЫН ЗАР сайт дээр таны бүртгэлийн нууц үгийг сэргээх хүсэлт ирсэн байна. Доорх холбоосоор орж шинэ нууц үгээ тохируулна уу.» + холбоос «Нууц үг шинэчлэх» (`{{ .ConfirmationURL }}`) + «Хэрэв та энэ хүсэлтийг илгэээгүй бол энэ имэйлийг үл тоомсорлож болно. Таны нууц үг өөрчлөгдөхгүй.». Загварын өөрчлөлт имэйлд тусч эхлэхэд дахин «Save changes» хийх шаардлага гарсан (эхний хадгалтын дараа 1–2 имэйл хуучин англи загвараар явсан).
+- **Линк:** `auth.js` («Нууц үгээ мартсан уу?») нь `resetPasswordForEmail(email, {redirectTo: reset-password.html})` дуудна → имэйлийн линк `https://qwcdxcgxdhpaaazfouja.supabase.co/auth/v1/verify?redirect_to=https://baganuurzar.ub.mn/reset-password.html` → `reset-password.html` дээр `reset.js` hash токеныг уншиж session тогтоож «Шинэ нууц үг» хэлбэр гаргана.
+- **Шалгалт (2026-12-28):** түр хэрэглэгч `baganuurzar+smptest@gmail.com`-ээр бүртгэж, `login.html` → «Нууц үгээ мартсан уу?» → имэйл илгээх → Gmail-д «Нууц үг сэргээх — БАГАНУУРЫН ЗАР» (`БАГАНУУРЫН ЗАР <baganuurzar@gmail.com>`, 22:49) ирсэн; линк дарж `reset-password.html` руу орж, «Шинэ нууц үг» хэлбэр гарч, шинэ нууц үг хадгалаад `login.html` руу «Нууц үг амжилттай шинэчлэгдлээ. Шинэ нууц үгээрээ нэвтэрнэ үү» мэдэгдэлтэй буцсан; шинэ нууц үгээр нэвтрэх 200. Supabase Auth log: `/recover` 200, SMTP алдаа 0. Өмнөх 1 дэх оролдлого Gmail-ийн «535 5.7.8 Username and Password not accepted» (буруу app password) алдаатай байсан → шинэ app password үүсгэж SMTP AUTH 235-аар шууд шалгаад Supabase-д хадгалсан.
+- **Анхаар:** имэйлийн линк нэг удаагийн/түр зуурын — хугацаа дууссаны дараа «Нууц үгээ мартсан уу?»-аар дахин линк авна. Нэвтрэх нэрээр (shadow имэйл) бүртгүүлсэн хэрэглэгчид бодит имэйл байхгүй тул линк явахгүй хэвээр (§17.1).
+- **Цэвэрлэгээ:** түр хэрэглэгч `baganuurzar+smptest@gmail.com` (`auth.users`) устгасан; түүний `profiles`/`wallets` бичлэг cascade-ээр устсан; `CHECK users=8 test=0 prof=0 wal=0 orphanprof=0 orphanwal=0`. Бусад 7 хэрэглэгч (бодит 4 + 12-27-нд үүссэн `dushlantuu1@gmail.com`, `aku12`, `gootsetseg`, `bobo0809` @login.baganuurzar.ub.mn) хөндөгдөөгүй. Gmail-ийн `baganuurzar@gmail.com` инбокс-д байсан туршилтын 7 имэйл (22:37–22:49) устгасан (Trash-д).
+
+### 17.5 Бүртгэлд имэйл буцааж нэмсэн — нэвтрэх нэр + имэйл + нууц үг (2026-12-28)
+- **Зорилго:** §17.1/§17.4-ийн хязгаарыг арилгах — бүртгэлийн формд имэйл буцаж ирсэн тул шинэ хэрэглэгч бодит имэйлээр бүртгүүлж, «Нууц үгээ мартсан уу?» линк имэйл рүү ирнэ. Бүртгэлийн талбарууд: **Нэвтрэх нэр*, Имэйл*, Нууц үг***; нэвтрэхдээ нэр эсвэл имэйлээ оруулна. SQL: `supabase/PHASE12_SETUP.sql`. Бүх 18 HTML дээр `?v=13`.
+- **SQL (`PHASE12_SETUP.sql`, Supabase SQL Editor-т ажиллуулсан, 1 удаа):**
+  - `profiles.username text` багана + `profiles_username_lower_key` unique index (`lower(username)` where not null) — давхардлыг DB түвшинд хориглоно.
+  - Хуучин 8 хэрэглэгчийн нэр бөглөгдсөн: `user_metadata.username` байвал түүгээр, эс бөгөөс имэйлийн `@`-аас өмнөх хэсгээр (`aku12`, `gootsetseg`, `bobo0809` — shadow; `baganuurzar`, `desof09`, `dushlantuu`, `lantuulantuu`, `dushlantuu1` — имэйл аккаунтууд). `user_metadata.username` мөн бөглөгдсөн (`CHECK … nouser=0 noprofuser=0`).
+  - `handle_new_user()` trigger шинэчлэгдэж `profiles.username`-г `raw_user_meta_data->>'username'`-ээс бичнэ (нэр байхгүй бол username, түүнчлэн имэйлийн эх хэсэг).
+  - `public.email_for_username(p_username text)` (security definer, `anon/authenticated`-д EXECUTE): нэвтрэх нэрээр `auth.users.email`-ийг буцаана (яг таарсан нэр; олдохгүй бол null). `profiles.email` («Холбоо барих имэйл» хэрэглэгч засварладаг) биш auth имэйлээс уншдаг тул холбоо барих имэйл солигдсон ч нөлөөлөхгүй.
+  - `public.username_taken(p_username text)` (security definer): бүртгэлийн форм урьдчилан шалгахад.
+- **Frontend:**
+  - `register.html`: `#rEmail` («Имэйл *», hint «Нууц үг сэргээх линк энэ хаяг руу илгээгдэнэ.»), нэвтрэх нэрийн hint «Нэвтрэхдээ энэ нэр эсвэл имэйлээ ашиглана», хуваагч «эсвэл имэйлээр бүртгүүлэх».
+  - `auth.js`: `signUp({email: <бодит имэйл>, password, options:{data:{name, username}}})`; эхлээд `username_taken` RPC → «Энэ нэвтрэх нэр аль хэдийн бүртгэлтэй байна…»; имэйл давхардвал `data.user.identities.length===0`/«already registered» → имэйлийн мессеж; `@login.baganuurzar.ub.mn` хаягийг хориглоно; имэйл жижиг үсгээр хадгалагдана. `loginEmailByName(u)` — `email_for_username` RPC, олдохгүй бол хуучин shadow хаяг руу буулгаж `signInWithPassword` (хуучин нэрээр бүртгэсэн аккаунтууд хэвээр нэвтэрнэ). `authErr()`-д имэйл давхардал/`database error saving new user` мессеж нэмсэн.
+  - `login.html`: шошго «Нэвтрэх нэр эсвэл имэйл *», placeholder `bat_99 эсвэл ta@gmail.com`, hint «Бүртгэлтэй нэвтрэх нэр эсвэл имэйл хаягаа оруулна уу»; сэргээх формын тайлбараас «админтай холбогдоно уу» гэсэн хэсгийг хассан.
+  - `profile.js`: «Нэвтрэх төрөл: Нэвтрэх нэр, имэйл ба нууц үг · ‹имэйл›»; «Холбоо барих имэйл» бүртгэлийн имэйлээр дүүрэн эхэлнэ.
+  - `core.js`: зөвхөн тайлбар шинэчлэгдсэн (`USER_MAIL_DOMAIN`, `userNameToEmail`, `isShadowEmail`, `realEmail` хуучин аккаунтуудын хувьд хэвээр).
+  - `reset.js`: өөрчлөлтгүй — recovery линк `reset-password.html` дээр ажиллана; «Нэвтрэх имэйл: ‹бодит имэйл›» гэж харагдана.
+- **Deploy:** Firebase Hosting — 40 файл, `?v=13` бүх asset 200; `auth.js?v=13` дотор `email_for_username`, `register.html` дээр `rEmail` байгаа.
+- **Live шалгалт (2026-12-28):**
+  - Бүртгэлийн шалгалтууд: буруу имэйл → «Зөв имэйл хаяг оруулна уу»; shadow домэйн → «Энэ имэйл хаягийг ашиглах боломжгүй…»; хориглосон нэр (`admin`) → «Энэ нэрийг ашиглах боломжгүй…»; бүртгэлтэй нэр (`aku12`) → «Энэ нэвтрэх нэр аль хэдийн бүртгэлтэй байна…»; давхардсан имэйл → «Энэ имэйл эсвэл нэвтрэх нэр аль хэдийн бүртгэлтэй байна…».
+  - `qa_mail28` + `baganuurzar+qa28@gmail.com` бүртгэл → шууд нэвтэрч `index.html`, toast «Бүртгүүллээ. Тавтай морил, qa_mail28!», толгойд `qa_mail28`; `profile.html` «Нэвтрэх төрөл: Нэвтрэх нэр, имэйл ба нууц үг · baganuurzar+qa28@gmail.com», «Холбоо барих имэйл» дүүрэн, shadow хаяг хаана ч харагдахгүй.
+  - Нэвтрэлт: `QA_MAIL28` (том үсэг) + нууц үг → амжилттай; `Baganuurzar+QA28@gmail.com` + нууц үг → амжилттай; буруу нууц үг, байхгүй нэр (`nouser_xx`), хуучин нэр (`aku12`) буруу нууц үг → «Нэвтрэх нэр эсвэл нууц үг буруу байна» (хуучин shadow хайлт ажиллаж байгааг харуулна).
+  - Нууц үг сэргээх: «Нууц үгээ мартсан уу?» → `/auth/v1/recover` 200 → Gmail-д «Нууц үг сэргээх — БАГАНУУРЫН ЗАР» (`БАГАНУУРЫН ЗАР <baganuurzar@gmail.com>`, 23:05) монголоор ирсэн → линк → `reset-password.html` «Шинэ нууц үг», «Нэвтрэх имэйл: baganuurzar+qa28@gmail.com» → шинэ нууц үг → toast «Нууц үг амжилттай шинэчлэгдлээ…» + `login.html`; хуучин нууц үг → «…буруу байна»; шинэ нууц үгээр нэрээр нэвтрэх → амжилттай.
+  - Профайлаас «Холбоо барих имэйл»-ийг `baganuurzar+qa28contact@gmail.com` болгож сольсны дараа ч нэрээр (`qa_mail28`) нэвтрэх ажилласан (RPC `auth.users.email`-ийг уншдаг тул).
+  - DB: `profiles.username=qa_mail28`, `profiles.email=…qa28contact@gmail.com` (зассан), `auth.users.email=baganuurzar+qa28@gmail.com`, `user_metadata.username=qa_mail28`; `email_for_username('aku12')` → shadow хаяг, `email_for_username('desof09')` → имэйл, `email_for_username('nope_xx')` → null; `username_taken('aku12')` → true, `('DESOF09')` → true, `('nope_xx')` → false.
+- **Цэвэрлэгээ:** `baganuurzar+qa28@gmail.com` `auth.users`-ээс устсан; `profiles`/`wallets` cascade-ээр устсан; `CHECK1 users=8 qa=0 profqa=0 orphanprof=0 orphanwal=0 nouser=0 noprofuser=0`. Бусад 8 хэрэглэгч хөндөгдөөгүй. Gmail-д ирсэн 1 туршилтын имэйл устгасан (Bin). Браузер дахь QA session-ийг гаргасан.
+- **Zip:** `BAGANUURYN_ZAR_website.zip` — 45 файл, 496,018 байт, forward-slash зам, `unzip -t` OK.
+- **Тэмдэглэл:** `email_for_username` нь зөвхөн яг таарсан нэвтрэх нэрийн имэйлийг буцаадаг (нэрээр нэвтрэхэд шаардлагатай). `baganuurzar` зэрэг хуучин хэрэглэгчдийн нэр `RESERVED_USERS`-т байгаа ч зөвхөн шинэ бүртгэлд хориглоно. Хуучин зөвхөн нэрээр (shadow) бүртгэсэн аккаунтуудад бодит имэйл байхгүй тул сэргээх линк явахгүй хэвээр (§17.1).
+
+### 17.6 Имэйл хоосон орхиж бүртгүүлэхийг бүрэн хориглосон (2026-12-28)
+- **Зорилго:** Нэр + нууц үг оруулаад имэйлийг хоосон орхин бүртгүүлэх боломжгүй болгох (хэрэглэгчийн хүсэлт). Өмнөх `?v=13` дээр ч имэйл хоосон үед сервер рүү хүсэлт явахгүй байсан («Зөв имэйл хаяг оруулна уу» гэсэн мессеж гардаг байсан); одоо гурван түвшинд хаасан.
+- **Frontend (`auth.js`, `?v=14`):** `#rEmail` хоосон үед «Бүртгүүлэх» товч **идэвхгүй** (`disabled`, `title` «Эхлээд имэйл хаягаа оруулна уу»); имэйл бичингүүт идэвхжинэ, балдан арилгавал дахин идэвхгүй болно (`syncRegBtn` — input/change/blur). Товчийг тойрч `requestSubmit()` дуудсан ч имэйл хоосон бол `auth.js`-ийн шалгалт зогсоож «Имэйл хаягаа оруулна уу — имэйлгүйгээр бүртгүүлэх боломжгүй» гэж мэдэгдэж, `#rEmail`-д `.bad` тэмдэглэнэ. `register.html` дээрх имэйлийн hint «Заавал. Нууц үг сэргээх линк энэ хаяг руу илгээгдэнэ.». `authErr()`-д `/real email required/` → «Бүртгүүлэхэд жинхэнэ имэйл хаяг заавал шаардана» нэмсэн.
+- **DB (`PHASE12_SETUP.sql`, `handle_new_user()` trigger дахин ажиллуулсан):** `new.email` хоосон/null эсвэл `%@login.baganuurzar.ub.mn` (shadow) хаяг бол `raise exception 'real email required for signup' using errcode='check_violation'` — Supabase Auth-ийн REST `POST /auth/v1/signup`-ийг шууд дуудсан ч хэрэглэгч үүсэхгүй.
+- **Deploy:** Firebase Hosting 40 файл; бүх 18 HTML `?v=14`; `auth.js?v=14` 200.
+- **Live шалгалт (2026-12-28):**
+  - Бүртгэлийн хуудас нээхэд имэйл хоосон → товч идэвхгүй, `title` «Эхлээд имэйл хаягаа оруулна уу».
+  - Нэр (`qaempty1`) + нууц үг бичээд имэйл хоосон үлдээхэд товч идэвхгүй хэвээр; албадан `requestSubmit()` → toast «Имэйл хаягаа оруулна уу — имэйлгүйгээр бүртгүүлэх боломжгүй», `rEmail` `.bad`, хуудас `register.html` дээр хэвээр, хэрэглэгч үүсээгүй.
+  - `abc` → «Зөв имэйл хаяг оруулна уу»; `qa_test@login.baganuurzar.ub.mn` → «Энэ имэйл хаягийг ашиглах боломжгүй. Жинхэнэ имэйл хаягаа оруулна уу»; имэйлийг балдан арилгахад товч дахин идэвхгүй.
+  - REST шууд хүсэлт (`POST /auth/v1/signup`, anon key, `qa_shadow_probe@login.baganuurzar.ub.mn`) → **HTTP 500** `{"code":"23514","message":"real email required for signup"}` — хэрэглэгч үүсээгүй.
+  - Хэвийн бүртгэл: `qa29` + `baganuurzar+qa29@gmail.com` → шууд нэвтэрч `index.html`, toast «Бүртгүүллээ. Тавтай морил, qa29!»; гарч, нэрээр (`qa29`) дахин нэвтэрч ажилласан.
+- **Цэвэрлэгээ:** `baganuurzar+qa29@gmail.com` `auth.users`-ээс устсан; `CHECK1 users=8 qa=0 profqa=0 orphanprof=0 orphanwal=0 nouser=0 noprofuser=0`. Браузер гарсан. Zip дахин угсарсан (45 файл).
+- **Тэмдэглэл:** Хэрэглэгч хуучин хуудас харж байсан бол `Ctrl+F5` / хуудас дахин ачаалснаар шинэ (`?v=14`) хувилбар орно (HTML-д `no-cache`).
+
+### 17.7 Хэтэвч, VIP төлбөрийн хэсгийг түр хаасан — «Удахгүй нээгдэнэ» (2026-12-28)
+- **Зорилго:** QPay бодит төлбөр бэлэн болох хүртэл хэтэвч/VIP хэсгийг «удахгүй» горимд байлгах (хэрэглэгчийн хүсэлт). Бэлэн болмогц нэг л тохиргоо сольж нээнэ.
+- **Унтраалга:** `website/assets/js/config.js` → `WALLET_ENABLED: false`. `core.js`-д `WALLET_ON`, `walletOpen()`, `applyWalletGate()` нэмсэн: `boot()` дээр `data-wallet-only` элементүүдийг бүрэн хасна (нээлттэй үед `data-wallet-off`-ийг хасна). `true` болгож, `?v=` нэмээд deploy хийхэд л бүх зүйл буцаж нээгдэнэ.
+- **Юу нуугдсан (false үед):**
+  - Толгой цэс болон хөл хэсгийн «Хэтэвч» холбоос; `admin.html` дахь «Хэтэвч хуудас» товч (`data-wallet-only`).
+  - Нүүр хуудас: «⭐ VIP зар болгох →» (`index.html`, `data-wallet-only`), VIP хоосон үеийн «VIP зар болгох» товч (`home.js`).
+  - Зар дэлгэрэнгүй (`ui.js`) болон «Миний зарууд» (`my-ads.js`) дахь «⭐ VIP болгох/сунгах» товчнууд (`walletOpen()` шалгалт).
+  - `post-ad.html`, `edit-ad.html` дахь VIP тайлбар: «VIP зар (төлбөртэй онцлох) удахгүй нээгдэнэ.» (`data-wallet-only`/`data-wallet-off`).
+- **`wallet.html`:** `wallet.js` `renderWallet()` нь `walletOpen()` false үед `renderWalletClosed()` дуудаж, бүх формыг (үлдэгдэл, цэнэглэх, түүх, VIP багац, онцлох зарууд) сольж «Хэтэвч удахгүй нээгдэнэ» блок харуулна: «QPay бодит төлбөрийн системийг холбож байна. Бэлэн болмогц эндээс хэтэвчээ цэнэглэж, зараа VIP болгох боломжтой болно. Одоогоор зар оруулах, зарах, мессеж бичих зэрэг бүх үндсэн үйлчилгээ үнэгүй ажиллаж байна.» + «Нүүр хуудас», «＋ Зар нэмэх» товч. `title`/`meta description` ч «удахгүй нээгдэнэ» болж солигдоно. Хуудас руу шууд `wallet.html?ad=…` гэж орсон ч мөн адил энэ блок л харагдана.
+- **Сервер тал:** `app_settings.demo_payments = 'off'` болгосон — `confirm_topup` нь админ бус хэрэглэгчид «Төлбөрийн баталгаажуулалт хүлээгдэж байна» гэж алдаа буцаана (демо баталгаажуулалт хаалттай). `create_topup`/`cancel_topup` RPC хэвээр; `buy_vip` үлдэгдэл шаарддаг (бүх хэтэвч 0). RPC-үүдийг кодоор устгаагүй тул нээхэд бэлэн.
+- **Deploy:** Firebase Hosting 40 файл; бүх 18 HTML `?v=15` (120 холбоос); `WALLET_ENABLED: false` live дээр.
+- **Live шалгалт (2026-12-28):**
+  - Гараагүй: нүүр цэсэнд «Хэтэвч» байхгүй (`Нүүр, Миний зарууд, Дуртай, Мессеж` + `Нэвтрэх`), бүх хуудсанд `wallet.html` холбоос 0, нүүр хуудсанд VIP товч/CTA байхгүй; `post-ad.html`, `edit-ad.html` дээр «VIP зар (төлбөртэй онцлох) удахгүй нээгдэнэ.».
+  - `wallet.html` → гарчиг «Хэтэвч удахгүй нээгдэнэ», форм (үлдэгдэл/цэнэглэх/түүх/VIP) байхгүй, «Удахгүй» блок + хоёр товч л байна.
+  - Нэвтэрсэн түр хэрэглэгчээр (`qa_open30`, түр зар 1016): толгойд «Хэтэвч» байхгүй; «Миний зарууд» — зар харагдана, үйлдэл `Үзэх, Засах, Шинэчлэх, Нуух, Устгах` (VIP товч 0, wallet холбоос 0); `edit-ad.html?id=1016` — form ачаалагдана, VIP тайлбар «удахгүй» хувилбар; `listing.html?id=1016` — VIP товч 0, «Засах» холбоос бий; `profile.html` — хэтэвч холбоос 0.
+  - RPC (түр хэрэглэгчээр): `create_topup(5000,'qpay')` → `pending`; `confirm_topup` → **алдаа** «Төлбөрийн баталгаажуулалт хүлээгдэж байна»; `cancel_topup` → `cancelled`.
+- **Цэвэрлэгээ:** түр зар 1016, түр хэрэглэгч `baganuurzar+qa30@gmail.com` устсан; `CHECK users=8 qaPlus=0 emptyEmail=0 shadow=3 (хуучин нэрээр бүртгэсэн хууль ёсны 3 аккаунт) profiles=8 wallets=8 orphan=0 nzbal=0 txs=0 ads=1 (зөвхөн 1015) demo=off`. Браузер гарсан (толгойд «Нэвтрэх»).
+- **Залруулга:** §17.6-д «qa29 устсан» гэж бичсэн ч тэр үеийн `DO $$ … raise exception … $$` блок дахь delete нь raise-ийн улмаас rollback болсон байсан; `baganuurzar+qa29@gmail.com`-ийг дараа нь тусдаа `delete` statement-ээр устгаж, дээрх CHECK-ээр баталгаажуулсан. Иймд өгөгдөл өөрчлөх үед `raise exception`-тэй DO блок дотор delete/update хийхгүй — тусдаа statement-аар ажиллуулж, шалгалтыг тусдаа read-only блокоор хийнэ.
+- **Хожим нээх заавар:** `website/assets/js/config.js` → `WALLET_ENABLED: true` → бүх HTML-ийн `?v=`-г нэмэгдүүлэх → deploy. Демо төлбөрийн горим хэрэгтэй бол `update public.app_settings set value='on' where key='demo_payments';` (QPay бодит холбогдсоны дараа `'off'` хэвээр үлдээнэ).
+- **Тэмдэглэл:** Хэрэглэгч хуучин хуудас харж байсан бол `Ctrl+F5` / хуудас дахин ачаалснаар `?v=15` хувилбар орно.
+
+### 17.8 Олон хүн ашиглахад бэлтгэсэн хамгаалалт — хүсэлтийн хязгаар, имэйл баталгаажуулалт (2026-12-29)
+- **Зорилго:** «Олон хүн ашиглаж эхлэхэд бэлэн үү» гэсэн асуултын эхний 2 эрсдэлийг (хүсэлтийн хязгааргүй байдал, бот/хуурамч имэйлээр бүртгэл) бодитоор хаасан.
+- **1) Хүсэлтийн хязгаар (rate limit) — `supabase/PHASE13_SETUP.sql`:**
+  - `public.rate_events(id, kind, subject, created_at)` хүснэгт: RLS асаалттай, `anon`/`authenticated`-аас бүх эрх хассан (зөвхөн дотоод функц бичнэ). 2 хоногоос хуучин мөрүүдийг 2% магадлалаар автоматаар цэвэрлэнэ.
+  - `rl_check(kind, subject, max, window)` — цонхон дахь тоо хэмжээнд хүрсэн бол «Хэт олон хүсэлт илгээсэн байна. Түр хүлээгээд дахин оролдоно уу» (errcode `54000`) шиднэ; `rl_ip()` — `x-forwarded-for`-ийн эхний IP.
+  - **Хязгаарууд:**
+    | Үйлдэл | Хязгаар |
+    |---|---|
+    | Зар нийтлэх | 10 мин-д 5, 24 цагт 30; идэвхтэй зар 100-аас хэтрэхгүй (админ хязгааргүй) |
+    | Гомдоллох | цагт 10; нэг зард 24 цагт 1 («Та энэ зарыг аль хэдийн гомдоллосон байна») |
+    | Харилцаа эхлүүлэх (`start_conversation`) | 10 мин-д 10 |
+    | Мессеж (`send_message`) | мин-д 20, цагт 300 |
+    | Үзэлт (`increment_views`) | нэвтэрсэн: нэг зард 24 цагт 1; зочин: IP-ээр нэг зард 12 цагт 1 + IP-д цагт 300; эзэн өөрөө үзвэл тоолохгүй |
+  - Trigger: `ads_rate_guard` (BEFORE INSERT ON `ads`), `reports_rate_guard` (BEFORE INSERT ON `reports`); RPC-үүд `create or replace` (start_conversation, send_message, increment_views). `ads_guard` хэвээр.
+  - `send_message`-ийн цагийн шалгалт мөн `'msg'` төрлөөр бичигдэж нэг мессеж 2 удаа тоологдож мин-д 10 болсон алдааг live тестээр илрүүлж, цагийн шалгалтыг `'msg_h'` төрөл болгож зассан (одоо мин-д 20, цагт 300 зөв; SQL файл болон live функц хоёулаа зассан).
+- **2) Имэйл баталгаажуулалт + бот хамгаалалт:**
+  - Supabase Dashboard → Authentication → Sign In / Providers → **Confirm email = ON**. Бүх 8 хуучин хэрэглэгчийн `email_confirmed_at` бөглөгдсөн байсан тул тэдэнд нөлөөлөхгүй.
+  - Confirm signup имэйлийн загварыг монголоор сольсон: гарчиг «Бүртгэлээ баталгаажуулна уу — БАГАНУУРЫН ЗАР»; body: «Имэйл хаягаа баталгаажуулна уу» + тайлбар + «Имэйл хаягаа баталгаажуулах» холбоос (`{{ .ConfirmationURL }}`) + «Хэрэв та энэ сайтад бүртгүүлээгүй бол энэ имэйлийг үл тоомсорлож болно.» Reset-password загвар хэвээр.
+  - `auth.js`: `signUp`-д `emailRedirectTo: index.html`; сесс ирэхгүй бол «Бүртгэл үүслээ. Имэйл хаяг руу тань илгээсэн холбоосыг дарж баталгаажуулна уу (ирээгүй бол спам хавтсаа шалгана уу)» toast → 2.2 сек-ийн дараа `login.html`; баталгаажаагүй нэвтрэх оролдлогод «Имэйл хаяг баталгаажаагүй байна. Имэйлд ирсэн холбоосыг дарж баталгаажуулна уу (спам хавтсыг ч шалгаарай)».
+  - `register.html`, `post-ad.html`: имэйл талбарын тайлбар шинэчлэгдсэн; «Вэбсайт (хоосон орхино уу)» **honeypot** талбар (`#rSite`, `#fSite`; CSS `.hp` — дэлгэцээс нуусан, `tabindex=-1`, `autocomplete=off`). Бот бөглөвөл бүртгэл/зар чимээгүй зогсоно.
+  - Бүх 18 HTML `?v=16`.
+- **Live шалгалт (2026-12-29):**
+  - `qa31` + `baganuurzar+qa31@gmail.com` бүртгүүлэхэд сессгүй → toast → `login.html`; баталгаажуулахын өмнө нэвтрэх оролдлого «Имэйл хаяг баталгаажаагүй байна…» мессежээр хаагдсан.
+  - Gmail-д имэйл монголоор ирсэн (гарчиг + body зөв); «Имэйл хаягаа баталгаажуулах» холбоос → `baganuurzar.ub.mn/index.html` руу буцаж, толгойд `qa31` нэвтэрсэн; DB `email_confirmed_at` бөглөгдсөн.
+  - Rate limit (REST, qa31): зар 1–5 → 201 (1017–1021), 6 дахь → 54000 «Хэт олон хүсэлт илгээсэн байна…»; гомдол 1 → 201, 2 дахь → «Та энэ зарыг аль хэдийн гомдоллосон байна»; `start_conversation(1015)` 1–10 → 200, 11 → 54000; `send_message` засварын дараа 1–20 → 200, 21 → 54000; `increment_views`: нэвтэрсэн 4→5 дараа нь 5 хэвээр; эзэн өөрийн зар 1017 үзэхэд 0 хэвээр; зочин 5→6 дараа нь 6 хэвээр, 1018: 0→1 дараа нь 1 хэвээр.
+- **Цэвэрлэгээ:** QA зар (1017–1021), гомдол, харилцаа 3 + мессежүүд, desof09-д үүссэн QA мэдэгдлүүд, `rate_events` бүгд, `baganuurzar+qa31@gmail.com` устсан; зар 1015-ын үзэлтийн тоог 4 болгож буцаасан. `CHECK users=8 qa=0 profiles=8 wallets=8 ads=1 (id 1015, views 4) reports=0 convs=1 msgs=2 notifs=3 rl=0 triggers=ads_guard,ads_rate_guard,reports_rate_guard`. Браузер гарсан.
+- **Хязгаар / дараагийн алхам (хэрэглэгчийн гадаад бүртгэл шаардана):**
+  - Жинхэнэ CAPTCHA (Cloudflare Turnstile, үнэгүй) — Cloudflare бүртгэл + site key/secret; secret-ийг Supabase Dashboard → Authentication → Attack Protection → CAPTCHA-д хэрэглэгч өөрөө оруулна; дараа нь формд widget нэмнэ.
+  - Бодит имэйл үйлчилгээ (Resend/Postmark) — Gmail SMTP цагт 30 имэйлээр хязгаарлагддаг тул баталгаажуулах имэйл олноор явахад хүрэлцэхгүй; домэйны DNS бичлэг (SPF/DKIM) шаардана.
+  - Cloudinary `baganuur_ads` (unsigned) preset: **Allowed formats = `jpg,png,webp`** тавсан (2026-12-29, Cloudinary console → Settings → Upload → Upload presets → Edit → Optimize and Deliver). Live шалгалт: `gif` → 400 «Image file format gif not allowed», `svg` → 400 «Raw file format svg not allowed», `jpg` → 200 (туршилтын 645B зураг Media Library-ээс устгасан, URL 404). Хамгийн их хэмжээний хязгаар (`max_file_size`) шинэ console-ийн preset формд байхгүй (Admin API-аар л тавигдана) — гэхдээ клиент тал аль хэдийн 1600px/≤700KB болгож багалзуулдаг тул хэрэглэгчид мэдрэгдэхгүй; preset-д зөвхөн зураг л орох болсон.
+- **Унтраах/буцаах:** имэйл баталгаажуулалтыг Dashboard → Confirm email OFF; хязгаарыг `drop trigger ads_rate_guard on public.ads; drop trigger reports_rate_guard on public.reports;` (болон хуучин функцийн хувилбарыг буцааж тавих); honeypot-ыг HTML дахь `.hp` мөрийг хасна.
+- **Тэмдэглэл:** Хэрэглэгч хуучин хуудас харж байсан бол `Ctrl+F5` / хуудас дахин ачаалснаар `?v=16` хувилбар орно.
+
+### 17.9 Cloudflare Turnstile CAPTCHA — формд холбосон (2026-12-29)
+- **Зорилго:** Supabase-ийн «Enable Captcha protection»-ыг асаахад бэлэн байхаар нэвтрэх, нууц үг сэргээх, бүртгүүлэх формд Cloudflare Turnstile widget-ийг холбож, deploy хийж шалгасан.
+- **Cloudflare тал (хэрэглэгч үүсгэсэн):** widget нэр `baganuurzar`; Site Key `0x4AAAAAAHF_xi_EohBAHFBn` (нийтэд нээлттэй); hostnames `baganuurzar.ub.mn`, `www.baganuurzar.ub.mn`; mode **Managed**; pre-clearance байхгүй. Secret key нь Cloudflare dashboard → Turnstile → widget → Edit → «Secret key» → Show-оос хэрэглэгч өөрөө хуулж Supabase-д оруулна (файлд БИЧЭЭГҮЙ).
+- **Frontend (`?v=18`):**
+  - `assets/js/config.js`: `TURNSTILE_SITE_KEY: "0x4AAAAAAHF_xi_EohBAHFBn"` (зөвхөн site key; secret байхгүй).
+  - `login.html`: `#loginForm` дотор `<div class="cap" id="loginCap"></div>` (Нэвтрэх товчны өмнө), `#forgotForm` дотор `<div class="cap" id="forgotCap"></div>` (Сэргээх линк илгээх товчны өмнө).
+  - `register.html`: `#regForm` дотор `<div class="cap" id="regCap"></div>` (Бүртгүүлэх товчны өмнө; honeypot `#rSite` хэвээр).
+  - `assets/css/style.css`: `.cap{display:flex;justify-content:center;margin:2px 0 12px;min-height:65px}`, `.cap:empty{min-height:0}`, `@media(max-width:380px){.cap{transform:scale(.82)}}`.
+  - `assets/js/auth.js`: Turnstile-ийг `render=explicit&onload=__bagzCapOnload`-оор лениво ачаална (хуудсанд `#loginCap`/`#forgotCap`/`#regCap` байхгүй бол скрипт огт ачаалагдахгүй — profile.html, reset-password.html-д нөлөөлөхгүй). Туслах функцууд: `capRender(id)` (сайт key, `theme` — сайтын загвараас (light/dark), `language:"auto"`, callback/error/expired), `capToken(id)` → `turnstile.getResponse`, `capReset(id)` → `turnstile.reset`, `capTok(id)` — widget харагдаж байгаа ч шийдэгдээгүй бол `null` буцааж «Эхлээд хүн эсэхээ баталгаажуулна уу — дээрх шалгалтыг гүйцэтгэнэ үү» toast, widget огт ачаалагдаагүй/алдаатай бол `""` (шийдвэрийг серверт үлдээнэ), `capOpts(t)` → `{options:{captchaToken:t}}`.
+  - Холболт: нэвтрэх — `signInWithPassword({email,password,...capOpts(ct)})`; нууц үг сэргээх — `resetPasswordForEmail(email,{redirectTo,captchaToken})` (энэ функцэд token нь `redirectTo`-той нэг түвшинд); бүртгэл — `signUp({...,options:{...,captchaToken}})`; бүртгэлийн «нэр аль хэдийн бүртгэлтэй» салбарт widget reset хийхгүй (token хүчинтэй хэвээр). Алдаа гарвал (нэвтрэх/бүртгэл) `capReset`, forgot-д `finally`-д `capReset`. `authErr`-д `/captcha|turnstile/i` эсвэл `code==="captcha_failed"` → «Хүн эсэхээ баталгаажуулж чадсангүй. Хуудсаа дахин ачаалаад дахин оролдоно уу».
+  - `forgotCap` нь «Нууц үгээ мартсан уу?» дарахад л рендэрлэгдэнэ (`showForgot`); `reset.js` (`updateUser`) captcha-гүй хэвээр (GoTrue-д updateUser captcha шалгалтгүй).
+  - **Зассан хуучин алдаа:** «Нууц үгээ мартсан уу?» дарахад `showForgot` доторх `em is not defined` (`em` нь зөвхөн нэвтрэх submit дотор байсан) ReferenceError шидэж, нэвтрэх имэйл `#fEmail` рүү автоматаар бөглөгдөхгүй байсныг `const fe=$("fEmail"), le=$("lEmail")` болгож зассан.
+- **Хувилбар:** `?v=16` → `?v=17` (эх deploy) → `?v=18` (forgot засварын дараа дахин deploy); бүх 18 HTML хуудас `?v=18`.
+- **Live шалгалт (2026-12-29, Supabase CAPTCHA хараахан DISABLED байхад):**
+  - `register.html`: `window.turnstile` ачаалагдсан, `CAP.w.regCap` widget id үүссэн, token урт 773 (Managed горим автоматаар «Success!»), 300×65 төвлөрсөн widget харагдана; `turnstile.reset` дараа token 0 → `capTok` null + toast, илгээхэд хүсэлт гарахгүй; ~4 сек-д дахин автоматаар баталгаажсан.
+  - Бүртгэл E2E: `qa32` / `baganuurzar+qa32@gmail.com` → `login.html?next=index.html`, DB-д хэрэглэгч/profile/wallet үүссэн, баталгаажуулах имэйл Gmail-д ирсэн.
+  - `login.html`: widget token 773; буруу нууц үг → «Нэвтрэх нэр эсвэл нууц үг буруу байна», widget reset дараа дахин token 773.
+  - Forgot: холбоос дарахад `#fEmail` автоматаар бөглөгдөж, `forgotCap` widget token 773-тай рендэрлэгдсэн (ногоон «Success!»); илгээхэд `POST /auth/v1/recover` 200 → «Хэрэв энэ имэйл бүртгэлтэй бол сэргээх линк илгээгдлээ. Имэйлээ шалгана уу»; reset дараа widget «Verify you are human» checkbox болж token 0 → илгээхэд toast, сүлжээний хүсэлт гарахгүй.
+  - Gmail: qa32-ын баталгаажуулах + нууц үг сэргээх 2 имэйл ирсэн (монголоор, зөв) → устгасан.
+  - **Цэвэрлэгээ:** `baganuurzar+qa32@gmail.com` auth.users-аас устгаж (каскадаар), суурь буцаасан: `users=8 qa=0 profiles=8 wallets=8 ads=1 reports=0 convs=1 msgs=2 notifs=3 rate=0`. Браузер гарсан, `index.html` дээр.
+- **CAPTCHA асаасан (2026-12-29, хэрэглэгч өөрөө Supabase → Authentication → Attack Protection):** «Enable Captcha protection» ON, «Turnstile by Cloudflare» сонгож, Cloudflare widget-ийн Secret key-г оруулж «Save changes» дарсан (secret чатад/файлд бичээгүй). Сервер түвшинд ажиллаж байгааг REST-ээр баталгаажуулав: token-гүй `POST /auth/v1/token?grant_type=password` → 400 `captcha_failed` «captcha protection: request disallowed (no captcha_token found)»; хуурамч token → `invalid-input-response`; `POST /auth/v1/recover` token-гүй → `captcha_failed`. `refresh_token` grant-д captcha шаардахгүй (`validation_failed` «Refresh token is not valid» буцсан — сессийн шинэчлэлт хэвийн). Dashboard-д «Prevent use of leaked passwords» DISABLED хэвээр.
+- **Live шалгалт (CAPTCHA ON, qa33 / baganuurzar+qa33@gmail.com):** бүртгэл (widget token 773) → `login.html?next=index.html`, DB users 9, qa33 unconfirmed; баталгаажаагүй нэвтрэх → «Имэйл хаяг баталгаажаагүй байна…», widget reset; Gmail-ийн баталгаажуулах холбоос → `index.html` qa33 нэвтэрсэн; буруу нууц үг → «Нэвтрэх нэр эсвэл нууц үг буруу байна»; зөв нууц үг → нэвтэрсэн; forgot (token 773) → toast амжилттай, widget reset; Gmail-ийн сэргээх холбоос → `reset-password.html` («Шинэ нууц үг», имэйл харагдана) → шинэ нууц үг хадгалагдав (`updateUser` captcha шаардахгүй) → `login.html` «Нууц үг амжилттай шинэчлэгдлээ…» → шинэ нууц үгээр нэвтэрсэн. `authErr` нь `captcha_failed`-ыг «Хүн эсэхээ баталгаажуулж чадсангүй. Хуудсаа дахин ачаалаад дахин оролдоно уу» болгож харуулав (login.html дээр шалгасан).
+- **Цэвэрлэгээ (CAPTCHA ON):** `baganuurzar+qa33@gmail.com` устгаж (каскадаар), Gmail-ийн 2 имэйл (баталгаажуулах + сэргээх) устгасан; суурь: `users=8 qa=0 profiles=8 wallets=8 ads=1 reports=0 convs=1 msgs=2 notifs=3 rate=0`. Браузер `index.html` дээр гарсан, Cloudflare tab дахь Secret key дахин нуусан (Show товч).
+- **Илэрсэн дутуу засвар — профайлын «Нууц үг солих» форм (`?v=19`, 2026-12-29):** CAPTCHA асаасны дараа шалгахад `profile.js` (мөр 95) нууц үг солихын тулд `signInWithPassword`-ийг `captchaToken`-гүй дуудаж байсан тул CAPTCHA ON үед «Хүн эсэхээ баталгаажуулж чадсангүй…» гэж хаагдах байсан. Засвар: `profile.js`-ийн «Нууц үг солих» формд `<div class="cap" id="profCap"></div>`, `capTok("profCap")` шалгалт (шийдээгүй бол илгээхгүй), `signInWithPassword({...,...capOpts(ct)})`, амжилт/алдааны дараа `capReset("profCap")`; `renderProfile()` дахин рендэрлэхэд (профайл мэдээлэл хадгалахад) хуучин widget-ийг `capClear("profCap")` (`turnstile.remove`) цэвэрлэж, шинийг `capRender("profCap")`-ээр рендэрлэнэ. `auth.js`: loader guard-д `document.body.dataset.page!=="profile"` нэмж (профайл дээр widget сүүлд динамикаар үүсдэг тул), `__bagzCapOnload`-д `capRender("profCap")`. Бүх 18 HTML `?v=19` болгож deploy.
+- **Live шалгалт (`?v=19`, CAPTCHA ON, qa34 / baganuurzar+qa34@gmail.com):** бүртгэл → имэйл баталгаажуулах → `profile.html`: `#profCap` widget (`cf-chl-widget-mrdgz`) token 773; шийдээгүй үед submit → «Эхлээд хүн эсэхээ баталгаажуулна уу…», хүсэлт гарахгүй; буруу одоогийн нууц үг → «Одоогийн нууц үг буруу байна», widget reset; зөв одоогийн нууц үг + шинэ нууц үг → «Нууц үг амжилттай солигдлоо», форм цэвэрлэгдэж widget reset; профайл мэдээлэл хадгалах → `renderProfile()` дахин рендэрлэж шинэ widget (`cf-chl-widget-9grso`) үүсэж token 773; гарч дахин нэвтрэхэд шинэ нууц үгээр «Тавтай морил, qa34!» → `index.html`. Цэвэрлэгээ: qa34 устгаж, Gmail-ийн 1 имэйл устгасан; суурь `users=8 qa=0 profiles=8 wallets=8 ads=1 reports=0 convs=1 msgs=2 notifs=3 rate=0`. Zip `?v=19`-өөр дахин багцлагдсан.
+- **Унтраах:** Supabase → Attack Protection → «Enable Captcha protection» OFF (эсвэл `config.js`-оос `TURNSTILE_SITE_KEY`-г хасвал widget рендэрлэгдэхгүй, tokenгүй илгээгдэнэ).
+
+### 17.10 Resend имэйл үйлчилгээ — бүрэн тохируулсан (2026-12-29)
+- **Зорилго:** Gmail SMTP (цагт 30 имэйл) хязгаарыг орхиж, Resend (`resend.com`) имэйл үйлчилгээг домэйн DNS-тэй нь бүрэн холбож, Supabase Auth имэйлүүдийг (баталгаажуулах, нууц үг сэргээх) `noreply@baganuurzar.ub.mn`-ээс илгээдэг болгосон. Код/фронтод өөрчлөлт ГАРААГҮЙ (`?v=19` хэвээр, zip хэвээр).
+- **Resend тал:** домэйн `baganuurzar.ub.mn`, region Tokyo (`ap-northeast-1`) — статус **Verified**. API key: нэр «Supabase SMTP», Permission «Sending access», Domain `baganuurzar.ub.mn`. Түлхүүрийг зөвхөн Supabase-ийн SMTP password талбарт хадгалсан (файлд/баримтад БИЧЭЭГҮЙ; Resend dashboard → API keys дээр масклагдсан харагдана).
+- **Datacom DNS (домэйн id 68579, `datacom.mn/mn/dashboard/domains/68579?tab=dns`) — нэмсэн 5 бичлэг (бүгд TTL 7200):**
+  - TXT `resend._domainkey` → `p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDMKHXofalgG8FcuWReEIIfXgr6uruWcUv9zgANCehfbk2p05VQ7ND0pECWQIHN2pL5e943ttXv7+JmK9ccQJtk2Nj3eGvb2fkhvJVWI0Ey/hk1NWkL8P/iIn+Ui/Fj6kbLOTMQpBSDZwjrPSEMl71Xky0FGGgXJtGYml913KJMUQIDAQAB` (218 тэмдэгт)
+  - CNAME `rsend` → `rsend-apne1.forge.rmta.net`
+  - CNAME `send` → `send.forge.rmta.net`
+  - TXT `_dmarc` → `v=DMARC1; p=none;`
+  - MX `@` → `receive-apne1.forge.rmta.net`, давуу эрэмбэ 10
+  - Тэмдэглэл: Resend-ийн самбарт бичлэгийн нэр `ub.mn`-тэй харьцуулж бичигддэг (`resend._domainkey.baganuurzar` г.м.) тул манай бүсэд `resend._domainkey`, `rsend`, `send`, `@`, `_dmarc` гэж бүртгэсэн. Хуучин 5 бичлэг (A `@`, CNAME `www`, TXT `@`, `_acme-challenge`×2) хөндөөгүй. Бичлэгүүд `node:dns` болон 8.8.8.8/1.1.1.1-ээр баталгаажсан.
+- **Supabase SMTP (Dashboard → Authentication → SMTP, өмнөх Gmail тохиргоог орлуулсан):** Enable custom SMTP ON; Sender email `noreply@baganuurzar.ub.mn`; Sender name `БАГАНУУРЫН ЗАР`; Host `smtp.resend.com`; Port `465`; Username `resend`; Password = Resend API key (`re_…`, 36 тэмдэгт); «Save changes» → «Successfully updated settings».
+- **Live шалгалт (2026-12-29, CAPTCHA ON, qa35 / baganuurzar+qa35@gmail.com):**
+  - Бүртгэл → Gmail-д «Бүртгэлээ баталгаажуулна уу — БАГАНУУРЫН ЗАР» ирсэн; илгээгч `БАГАНУУРЫН ЗАР <noreply@baganuurzar.ub.mn>`; Gmail-ийн дэлгэрэнгүйд `mailed-by: rsend.baganuurzar.ub.mn`, `Signed by: baganuurzar.ub.mn`, TLS — DKIM/SPF зөв. Холбоос → `index.html`, `email_confirmed_at` бөглөгдсөн.
+  - «Нууц үгээ мартсан уу?» → toast «Хэрэв энэ имэйл бүртгэлтэй бол сэргээх линк илгээгдлээ. Имэйлээ шалгана уу» → Gmail-д «Нууц үг сэргээх — БАГАНУУРЫН ЗАР» ирсэн (илгээгч `noreply@baganuurzar.ub.mn`) → холбоос → `reset-password.html` (имэйл зөв танигдсан) → шинэ нууц үг → `login.html` «Нууц үг амжилттай шинэчлэгдлээ. Шинэ нууц үгээрээ нэвтэрнэ үү» → шинэ нууц үгээр нэвтэрч «Тавтай морил, qa35!» → `index.html`.
+  - Resend dashboard → Emails: хоёр имэйл хоёулаа **Delivered**.
+- **Цэвэрлэгээ:** `baganuurzar+qa35@gmail.com` auth.users-аас устгаж (каскадаар), Gmail-ийн QA имэйлүүдийг устгасан («No matches»); суурь: `users=8 qa=0 profiles=8 wallets=8 ads=1 reports=0 convs=1 msgs=2 notifs=3 rate=0 favs=0 shops=0`. Браузер `index.html` дээр гарсан.
+- **Унтраах/буцаах:** Supabase → Authentication → SMTP-д хуучин Gmail (`smtp.gmail.com`, `baganuurzar@gmail.com`, App password) эсвэл Supabase-ийн үндсэн имэйл рүү буцаана; Resend → Domains → `baganuurzar.ub.mn` устгавал Datacom дахь 5 бичлэгийг мөн хасна. API key-г Resend → API keys → «Supabase SMTP» → Revoke хийгээд шинийг үүсгэж SMTP password-т оруулж болно.

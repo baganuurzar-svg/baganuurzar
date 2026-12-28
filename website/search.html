@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Багануур дүүргийн заруудыг ангилал, хайлт, үнээр шүүж хайх.">
+<meta name="theme-color" content="#ffffff">
+<title>Зар хайх — БАГАНУУРЫН ЗАР</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='s' cx='36%25' cy='28%25' r='82%25'%3E%3Cstop offset='0' stop-color='%23eaf6ff'/%3E%3Cstop offset='.4' stop-color='%238fc9ff'/%3E%3Cstop offset='.75' stop-color='%233b8bff'/%3E%3Cstop offset='1' stop-color='%231558cc'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M14 2H50L62 14V50L50 62H14L2 50V14Z' fill='%230c1e39' stroke='%235fa4ff' stroke-width='3'/%3E%3Ccircle cx='32' cy='30' r='22' fill='url(%23s)'/%3E%3Cpath d='M6 46L20 44L32 46L44 43L58 45V52L50 62H14L2 52Z' fill='%230c1e39'/%3E%3Ctext x='32' y='40' font-size='30' font-weight='900' text-anchor='middle' fill='%23ffffff' font-family='Arial,sans-serif'%3E%D0%91%3C/text%3E%3Cpath d='M46 6l4 4-4 4-4-4z' fill='%23ffd84d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/style.css?v=19">
+</head>
+<body data-page="search">
+<div id="siteHeader"></div>
+<div class="main">
+<section class="pagehead">
+  <div class="crumb"><a href="index.html">Нүүр</a> / Хайлт</div>
+  <div class="head"><div><span class="eyebrow">Хайлт</span><h2>Зар хайх</h2></div></div>
+  <form class="search" style="max-width:900px" onsubmit="return false" role="search">
+    <input id="q" type="search" placeholder="Та юу хайж байна?" aria-label="Хайлт">
+    <select id="area" onchange="setArea()" aria-label="Байршил"></select>
+    <select id="catSel" onchange="onCatChange()" aria-label="Ангилал"></select>
+  </form>
+</section>
+<nav class="quickbar" id="quickBar" aria-label="Хурдан цэс"></nav>
+<section class="subpanel" id="subPanel" aria-label="Ангиллын дэд ангиллууд" hidden></section>
+<section id="listings" style="padding-top:12px">
+  <div class="head"><div><span class="eyebrow">Үр дүн</span><h2 id="ttl">Сүүлийн зарууд</h2></div><button type="button" class="lbtn" id="svcClear" style="margin-left:auto" hidden onclick="clearSvc()">✕ Бүх зар</button><span class="muted" id="shown"></span></div>
+  <section class="shopstrip" id="shopStrip" aria-label="Дэлгүүрүүд" hidden></section>
+  <div class="bar" id="bar">
+    <button class="chip on" data-k="new" onclick="setSort('new')">✦ Шинэ зар</button>
+    <button class="chip" data-k="low" onclick="setSort('low')">Үнэ: багаас</button>
+    <button class="chip" data-k="high" onclick="setSort('high')">Үнэ: ихээс</button>
+    <button class="chip" data-k="fav" onclick="setSort('fav')">♥ Хадгалсан</button>
+    <button class="chip" data-k="mine" onclick="setSort('mine')">Миний зарууд</button>
+  </div>
+  <div class="filters" role="group" aria-label="Нэмэлт шүүлтүүр">
+    <span class="lab">Үнэ:</span>
+    <input id="pMin" type="number" min="0" step="1" inputmode="numeric" placeholder="от" aria-label="Хамгийн бага үнэ">
+    <span class="lab">–</span>
+    <input id="pMax" type="number" min="0" step="1" inputmode="numeric" placeholder="до" aria-label="Хамгийн их үнэ">
+    <label class="chk"><input type="checkbox" id="onlyImg"><span>Зөвхөн зурагтай</span></label>
+    <button type="button" class="lbtn" id="fClear" hidden onclick="clearFilters()">Шүүлтүүр цэвэрлэх</button>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div id="more" style="text-align:center;margin-top:18px"></div>
+</section>
+</div>
+<div id="siteFooter"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="assets/js/vendor/supabase.min.js?v=19"></script>
+<script src="assets/js/config.js?v=19"></script>
+<script src="assets/js/supabase.js?v=19"></script>
+<script src="assets/js/core.js?v=19"></script>
+<script src="assets/js/ui.js?v=19"></script>
+<script src="assets/js/browse.js?v=19"></script>
+<script src="assets/js/search.js?v=19"></script>
+</body>
+</html>
