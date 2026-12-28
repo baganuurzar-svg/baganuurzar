@@ -17,7 +17,7 @@ async function copyShopLink(){
 function shopFields(s){
   return `<div class="grid2">
     <div class="f"><label for="shName">Дэлгүүрийн нэр *</label><input id="shName" required maxlength="40" value="${esc(s.name||"")}" placeholder="Жишээ: Гэрийн гал тогоо"></div>
-    <div class="f"><label for="shPhone">Утасны дугаар *</label><input id="shPhone" type="tel" inputmode="numeric" required pattern="[0-9]{8,12}" maxlength="20" value="${esc(s.phone||"")}" placeholder="99001122"><small class="hint">Энэ дугаараар оруулсан зарууд таны дэлгүүрт харагдана.</small></div>
+    <div class="f"><label for="shPhone">Утасны дугаар *</label><input id="shPhone" type="tel" inputmode="numeric" required pattern="[0-9]{8,12}" maxlength="20" value="${esc(s.phone||"")}"><small class="hint">Энэ дугаараар оруулсан зарууд таны дэлгүүрт харагдана.</small></div>
     <div class="f"><label for="shArea">Байршил *</label><select id="shArea" required>${AREAS.map(a=>`<option${a===(s.area||"Багануур")?" selected":""}>${a}</option>`).join("")}</select></div>
     <div class="f full"><label for="shDesc">Тайлбар <span class="muted" id="shDescCount">0 / 200</span></label><textarea id="shDesc" maxlength="200" placeholder="Юу зардаг вэ, хүргэлттэй юу гэх мэт.">${esc(s.desc||"")}</textarea></div>
   </div>`;
