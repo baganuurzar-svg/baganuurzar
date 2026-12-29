@@ -7,7 +7,7 @@ const SVC={
 };
 const shopKeyOf=a=>{const p=normPhone(a.phone);return p?"p:"+p:"o:"+(a.owner||"")};
 function vipCard(a){
-  return `<div class="vitem"><a class="cover" href="listing.html?id=${a.id}" aria-label="${esc(a.title)} — дэлгэрэнгүй"></a><div class="photo"><img src="${esc(imgCard(a.images?.[0]))}" alt="${esc(a.title)}" loading="lazy" onerror="${IMGERR}"><span class="tag">${vipTag(a)}</span></div><div class="body"><h3><a class="ct" href="listing.html?id=${a.id}">${esc(a.title)}</a></h3><div class="price">${money(a.price)}</div><small class="vmeta">${ic("pin")} ${esc(a.area)}${a.vipUntil?" · "+vipLeftTxt(a.vipUntil):""}</small></div></div>`;
+  return `<div class="vitem"><a class="cover" href="listing.html?id=${a.id}" aria-label="${esc(a.title)} — дэлгэрэнгүй"></a><div class="photo"><img src="${esc(imgCard(a.images?.[0]))}" alt="${esc(a.title)}" width="480" height="360" loading="lazy" onerror="${IMGERR}"><span class="tag">${vipTag(a)}</span></div><div class="body"><h3><a class="ct" href="listing.html?id=${a.id}">${esc(a.title)}</a></h3><div class="price">${money(a.price)}</div><small class="vmeta">${ic("pin")} ${esc(a.area)}${a.vipUntil?" · "+vipLeftTxt(a.vipUntil):""}</small></div></div>`;
 }
 function payRow(t,who){
   const st=PAY_ST[t.status]||["—",""], top=t.type==="topup", paid=t.status==="paid";
@@ -22,7 +22,7 @@ function card(a,shop){
   const tag=hid?ic("ban")+" Нуугдсан":(st==="pending"?"Хяналт хүлээж байна":(st==="revision"?"Засвар шаардсан":(st==="rejected"?"Татгалзсан":(exp?ic("clock")+" Хугацаа дууссан":(vip?vipTag(a):esc(a.tag||a.cat))))));
   return `<article class="card${vip&&live?" vip":""}${live?"":" hid"}${shop?" shopcard":""}">
     <a class="cover" href="listing.html?id=${a.id}" aria-label="${esc(a.title)} — дэлгэрэнгүй"></a>
-    <div class="photo"><img src="${esc(imgCard(a.images?.[0]))}" alt="${esc(a.title)}" loading="lazy" onerror="${IMGERR}">
+    <div class="photo"><img src="${esc(imgCard(a.images?.[0]))}" alt="${esc(a.title)}" width="480" height="360" loading="lazy" onerror="${IMGERR}">
       <span class="tag">${tag}</span>
       <button class="fav${on?" on":""}" type="button" onclick="toggleFav(${a.id})" aria-label="Хадгалах" aria-pressed="${on}">${on?"♥":"♡"}</button></div>
     <div class="body"><h3><a class="ct" href="listing.html?id=${a.id}">${esc(a.title)}</a></h3><div class="price">${money(a.price)}</div>
@@ -123,13 +123,13 @@ function detailHTML(a){
   const when=a.bumpedAt&&a.bumpedAt!==a.created?"Шинэчилсэн: "+fmtDate(a.bumpedAt):"Нэмсэн: "+fmtDate(a.created);
   const stTag=st==="active"?"":`<span>${ic("ban")} ${(AD_ST[st]||["—"])[0]}</span>`;
   return `${banner?`<div class="modnote ${esc(st)}">${esc(banner)}</div>`:""}
-    ${imgs.length?`<img class="dmain" id="dMain" src="${esc(imgBig(imgs[0]))}" alt="${esc(a.title)}" onerror="${IMGERR}">`:""}
-    ${imgs.length>1?`<div class="thumbs">${imgs.map((s,i)=>`<img src="${esc(imgThumb(s))}" data-s="${esc(s)}" class="${i?"":"on"}" onclick="pick(this)" alt="Зураг ${i+1}" onerror="${IMGERR}">`).join("")}</div>`:""}
+    ${imgs.length?`<img class="dmain" id="dMain" src="${esc(imgBig(imgs[0]))}" alt="${esc(a.title)}" width="1280" height="420" onerror="${IMGERR}">`:""}
+    ${imgs.length>1?`<div class="thumbs">${imgs.map((s,i)=>`<img src="${esc(imgThumb(s))}" data-s="${esc(s)}" class="${i?"":"on"}" onclick="pick(this)" alt="Зураг ${i+1}" width="68" height="52" onerror="${IMGERR}">`).join("")}</div>`:""}
     <div class="price" style="margin-top:12px">${money(a.price)}</div>
     <div class="dmeta"><span>${ic("pin")} ${esc(a.area)}</span><span>${esc(a.cat)}</span>${a.sub?`<span>${esc(a.sub)}</span>`:""}${a.sub2?`<span>${esc(a.sub2)}</span>`:""}${attrChips(a)}${vip&&live?`<span>${vipTag(a)}${a.vipUntil?" · "+vipLeftTxt(a.vipUntil):""}</span>`:""}<span>${ic("eye")} ${v} удаа үзсэн</span>${a.created?`<span>${ic("clock")} ${when}</span>`:""}${stTag}${mine&&a.expiresAt?`<span${exp?' class="expm"':""}>${ic("clock")} ${exp?"Хугацаа дууссан ("+fmtDate(a.expiresAt)+")":"Хугацаа: "+fmtDate(a.expiresAt)+" хүртэл"}</span>`:""}${a.seller?`<span>${ic("store")} <a href="search.html?svc=shop&shop=${encodeURIComponent(shopKeyOf(a))}" title="Дэлгүүрийн барааг үзэх">${esc(a.seller)}</a></span>`:""}</div>
     <p class="ddesc">${esc(a.desc||"Дэлгэрэнгүй мэдээлэл оруулаагүй байна.")}</p>
     <div class="acts">${act.join("")}</div>
-    ${sim.length?`<div class="simwrap"><div class="pvlabel" style="margin-top:18px">Төстэй зарууд</div><div class="simlist">${sim.map(x=>`<button class="sim" type="button" onclick="openDetail(${x.id})"><img src="${esc(imgThumb(x.images?.[0]))}" alt="" onerror="${IMGERR}"><span class="simt"><b>${esc(x.title)}</b><span class="price">${money(x.price)}</span><small>${ic("pin")} ${esc(x.area)}</small></span></button>`).join("")}</div></div>`:""}`;
+    ${sim.length?`<div class="simwrap"><div class="pvlabel" style="margin-top:18px">Төстэй зарууд</div><div class="simlist">${sim.map(x=>`<button class="sim" type="button" onclick="openDetail(${x.id})"><img src="${esc(imgThumb(x.images?.[0]))}" alt="" width="86" height="64" onerror="${IMGERR}"><span class="simt"><b>${esc(x.title)}</b><span class="price">${money(x.price)}</span><small>${ic("pin")} ${esc(x.area)}</small></span></button>`).join("")}</div></div>`:""}`;
 }
 function pick(el){$("dMain").src=imgBig(el.dataset.s);el.parentNode.querySelectorAll("img").forEach(i=>i.classList.toggle("on",i===el))}
 function revealPhone(btn){

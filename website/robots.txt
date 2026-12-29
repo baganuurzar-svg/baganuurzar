@@ -1,20 +1,9 @@
 User-agent: *
 Allow: /
 
-# Хувийн / зөвхөн нэвтэрсэн хэрэглэгчид зориулсан хуудсууд
-Disallow: /admin.html
-Disallow: /wallet.html
-Disallow: /messages.html
-Disallow: /notifications.html
-Disallow: /profile.html
-Disallow: /my-ads.html
-Disallow: /my-shop.html
-Disallow: /favorites.html
-Disallow: /post-ad.html
-Disallow: /edit-ad.html
-Disallow: /login.html
-Disallow: /register.html
-Disallow: /reset-password.html
-Disallow: /404.html
+# Хувийн болон зөвхөн нэвтэрсэн хэрэглэгчид зориулсан хуудсууд (admin, wallet, messages,
+# notifications, profile, my-ads, my-shop, favorites, post-ad, edit-ad, login, register,
+# reset-password, 404) нь robots meta-аар "noindex, follow" зарласан. Тиймээс crawl-ыг
+# хориглохгүй — Google noindex-ийг уншиж индексээс хасах ёстой.
 
 Sitemap: https://baganuurzar.ub.mn/sitemap.xml

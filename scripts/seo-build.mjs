@@ -188,7 +188,7 @@ function cardHTML(a) {
   const tag = a.vip ? "VIP" : a.tag || a.cat;
   return `<article class="card${a.vip ? " vip" : ""}">
     <a class="cover" href="${href}" aria-label="${esc(a.title)} — дэлгэрэнгүй"></a>
-    <div class="photo"><img src="${esc(imgCard(a.images[0]))}" alt="${esc(a.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=window.NOIMG">
+    <div class="photo"><img src="${esc(imgCard(a.images[0]))}" alt="${esc(a.title)}" width="480" height="360" loading="lazy" decoding="async" onerror="this.onerror=null;this.src=window.NOIMG">
       <span class="tag">${esc(tag)}</span></div>
     <div class="body"><h3><a class="ct" href="${href}">${esc(a.title)}</a></h3><div class="price">${esc(money(a.price))}</div>
       <div class="meta"><span>${ic("pin")} ${esc(a.area)}</span><span>${esc(a.sub2 || a.sub || a.cat)}</span></div></div></article>`;
@@ -259,10 +259,10 @@ function attrChips(a) {
 function ssrDetail(a, sim) {
   const imgs = a.images;
   const main = imgs.length
-    ? `<img class="dmain" id="dMain" src="${esc(imgBig(imgs[0]))}" alt="${esc(a.title)}${a.area ? " — " + esc(a.area) : ""}" fetchpriority="high" decoding="async" onerror="this.onerror=null;this.src=window.NOIMG">`
+    ? `<img class="dmain" id="dMain" src="${esc(imgBig(imgs[0]))}" alt="${esc(a.title)}${a.area ? " — " + esc(a.area) : ""}" width="1280" height="420" fetchpriority="high" decoding="async" onerror="this.onerror=null;this.src=window.NOIMG">`
     : "";
   const thumbs = imgs.length > 1
-    ? `<div class="thumbs">${imgs.map((s, i) => `<img src="${esc(imgThumb(s))}" data-s="${esc(s)}" class="${i ? "" : "on"}" onclick="pick(this)" alt="Зураг ${i + 1}" loading="lazy" onerror="this.onerror=null;this.src=window.NOIMG.src">`).join("")}</div>`
+    ? `<div class="thumbs">${imgs.map((s, i) => `<img src="${esc(imgThumb(s))}" data-s="${esc(s)}" class="${i ? "" : "on"}" onclick="pick(this)" alt="Зураг ${i + 1}" width="68" height="52" loading="lazy" onerror="this.onerror=null;this.src=window.NOIMG">`).join("")}</div>`
     : "";
   const when = (a.bumped && a.bumped !== a.created ? "Шинэчилсэн: " : "Нэмсэн: ") + (a.created ? fmtDate(a.bumped || a.created) : "");
   const phoneBtn = a.phone
@@ -276,7 +276,7 @@ function ssrDetail(a, sim) {
   ].join("");
   const simHtml = sim.length
     ? `<div class="simwrap"><div class="pvlabel" style="margin-top:18px">Төстэй зарууд</div><div class="simlist">${sim
-        .map((x) => `<a class="sim" href="zar-${x.id}.html"><img src="${esc(imgThumb(x.images[0]))}" alt="${esc(x.title)}" loading="lazy" onerror="this.onerror=null;this.src=window.NOIMG.src"><span class="simt"><b>${esc(x.title)}</b><span class="price">${esc(money(x.price))}</span><small>${ic("pin")} ${esc(x.area)}</small></span></a>`)
+        .map((x) => `<a class="sim" href="zar-${x.id}.html"><img src="${esc(imgThumb(x.images[0]))}" alt="${esc(x.title)}" width="86" height="64" loading="lazy" onerror="this.onerror=null;this.src=window.NOIMG"><span class="simt"><b>${esc(x.title)}</b><span class="price">${esc(money(x.price))}</span><small>${ic("pin")} ${esc(x.area)}</small></span></a>`)
         .join("")}</div></div>`
     : "";
   return `${main}${thumbs}
@@ -307,6 +307,7 @@ function adPage(a, allAds) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${esc(desc)}">
 <meta name="keywords" content="${esc(a.title)}, ${esc(a.cat)}${a.sub ? ", " + esc(a.sub) : ""}, Багануур, Багануурын зар">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="БАГАНУУРЫН ЗАР">
 <meta property="fb:app_id" content="2114403892610187">
@@ -331,7 +332,7 @@ ${extraOg}
 </head>
 <body data-page="listing" data-ad-id="${a.id}">
 <div id="siteHeader"></div>
-<div class="main">
+<main class="main">
 <section class="pagehead"><nav class="crumb" aria-label="Байршил"><a href="index.html">Нүүр</a> / <a href="${crumbFile}">${esc(crumbName)}</a> / <span>${esc(a.title)}</span></nav></section>
 <div class="detail">
   <article class="modal" aria-labelledby="dT">
@@ -339,7 +340,7 @@ ${extraOg}
     <div id="dB">${ssrDetail(a, sim)}</div>
   </article>
 </div>
-</div>
+</main>
 <div id="siteFooter"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="assets/js/vendor/supabase.min.js?v=${V}"></script>
@@ -400,6 +401,7 @@ function catPage(cp, ads, all) {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="${esc(cp.desc)}">
 <meta name="keywords" content="${esc(cp.kw)}">
+<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="theme-color" content="#ffffff">
 <meta property="og:site_name" content="БАГАНУУРЫН ЗАР">
 <meta property="fb:app_id" content="2114403892610187">
@@ -427,7 +429,7 @@ function catPage(cp, ads, all) {
 </head>
 <body data-page="cat">
 <div id="siteHeader"></div>
-<div class="main">
+<main class="main">
 <section class="pagehead">
   <nav class="crumb" aria-label="Байршил"><a href="index.html">Нүүр</a> / <span>${esc(cp.nav)}</span></nav>
   <div class="head"><div><span class="eyebrow">Ангилал</span><h1>${esc(cp.h1)}</h1></div><span class="muted">${items.length} зар</span></div>
@@ -439,7 +441,7 @@ function catPage(cp, ads, all) {
   <div style="text-align:center;margin-top:18px"><a class="btn btn-gold" href="${esc(cp.live)}">Шүүлтүүртэй хайх →</a> <a class="btn btn-line" href="post-ad.html">＋ Зар нэмэх</a></div>
   <nav class="seocatbox" aria-label="Бусад ангилал"><h2>Бусад ангилал</h2><div class="seonav">${others}</div></nav>
 </section>
-</div>
+</main>
 <div id="siteFooter"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="assets/js/vendor/supabase.min.js?v=${V}"></script>

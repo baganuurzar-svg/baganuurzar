@@ -1473,3 +1473,19 @@ html[data-theme="light"] .modnote.rejected{background:rgba(190,40,30,.08);border
 .seocatbox{max-width:1240px;margin:26px auto 0;padding-top:16px;border-top:1px solid var(--line)}
 .seocatbox h2{margin:0 0 10px;font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-family:var(--font-d)}
 @media(max-width:820px){.head h1{font-size:22px}}
+
+/* ---------- 28. CLS: JS-ээр хожим рендэрлэгдэх блокуудын зайг урьдчилан нөөцлөх ---------- */
+#siteHeader:empty::before{content:"";display:block;height:67px}
+.vipstrip-head{min-height:22px}
+#vipStrip{min-height:108px}
+#vipStrip:not(.vstrip){display:flow-root;min-height:128px}
+#quickBar{min-height:55px}
+#catRow{min-height:138px}
+@media(max-width:1280px){#catRow{min-height:216px}}
+@media(max-width:1100px){#catRow{min-height:208px}}
+@media(max-width:850px){#catRow{min-height:288px}}
+@media(max-width:600px){#siteHeader:empty::before{height:63px}#quickBar{min-height:49px}#vipStrip{min-height:96px}#vipStrip:not(.vstrip){min-height:116px}#catRow{min-height:272px}}
+@media(max-width:455px){#catRow{min-height:345px}}
+@media(max-width:371px){#catRow{min-height:405px}}
+@media(max-width:339px){#vipStrip{min-height:122px}#vipStrip:not(.vstrip){min-height:142px}}
+@media(max-width:329px){#catRow{min-height:414px}}
