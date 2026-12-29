@@ -25,8 +25,8 @@
 | `website/assets/js/core.js` | Нийтлэг цөм: session/профайл (`user`, `me`), зар (`ads`), категори/байршил, header/footer (`renderHeader`, `renderFooter`), theme (`bgz4_theme`), toast/flash |
 | `website/assets/js/ui.js`, `home.js`, `browse.js`, `ad-form.js`, `my-ads.js`, `wallet.js`, `messages.js`, `my-shop.js`, `profile.js`, `notifications.js`, `favorites.js`, `listing.js`, `search.js`, `auth.js`, `reset.js` | Хуудас бүрийн логик |
 | `website/assets/js/admin.js` + `admin.html` + `assets/css/admin.css` | Marketplace Admin Dashboard — `ADX` namespace, 11 хэсэг, hash routing (`#dash`, `#mod`, `#ads`, …) |
-| `supabase/PHASE*.sql` | DB үе шатны SQL (idempotent, дарааллаар нь Supabase SQL editor-д ажиллуулна). Хамгийн сүүлийнх: `PHASE15_GUEST_ADS.sql` |
-| `supabase/README.md` | Үе 1–16-ын SQL/RPC/RLS/тохиргооны тайлбар |
+| `supabase/PHASE*.sql` | DB үе шатны SQL (idempotent, дарааллаар нь Supabase SQL editor-д ажиллуулна). Хамгийн сүүлийнх: `PHASE16_SUBCAT_RENAME.sql` |
+| `supabase/README.md` | Үе 1–17-ын SQL/RPC/RLS/тохиргооны тайлбар |
 | `SHILJILTIIN_TOLOVLOGOO.md` | Бүх ажлын түүх, шийдвэр, live туршилтын бүртгэл (§1–§18) |
 | `scripts/monitor.mjs` | Хяналтын скрипт |
 
@@ -38,7 +38,7 @@
 4. **Бодит өгөгдөл:** Бодит хэрэглэгчийн зар/профайлыг устгах, эвдэхгүй. Туршилтыг зөвхөн түр QA өгөгдлөөр хийж, дараа нь бүрэн цэвэрлэж, суурь тоотой тулгана.
 5. **Admin session:** Админыг глобал гарах боломжгүй — зөвхөн `SB.auth.signOut({scope:"local"})`.
 6. **Эвдэхгүй байх:** Ажиллаж буй функцийг эвдэхгүй; өөрчлөлт бүрийг live дээр шалгана.
-7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх HTML** (19 үндсэн + үүсгэгдсэн `zar-*.html`, `baganuur-*.html`; нийт 28)-д `?v=N`-ийг `N+1` болгоно (`?v=33` нь одоогийн); дараа нь `node scripts/seo-build.mjs` ажиллуулна. Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
+7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх HTML** (19 үндсэн + үүсгэгдсэн `zar-*.html`, `baganuur-*.html`; нийт 28)-д `?v=N`-ийг `N+1` болгоно (`?v=34` нь одоогийн); дараа нь `node scripts/seo-build.mjs` ажиллуулна. Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
 8. **Deploy:** `firebase deploy --only hosting --project baganuurzar-22851` (Firebase-д нэвтэрсэн байх шаардлагатай).
 9. **Git:** `main` руу commit + push. `git config` өөрчлөхгүй; нууц файл (`.tools/`, zip, лог) gitignore-той. Commit мессеж монголоор, юу/яагаад гэдгийг товч бичнэ.
 10. **Тайлан:** Ажил дуусмагц `SHILJILTIIN_TOLOVLOGOO.md` (шинэ §) болон `supabase/README.md`-д (SQL/тохиргоо өөрчлөгдсөн бол) бичнэ.
