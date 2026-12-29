@@ -70,6 +70,8 @@
 
 QA-ийн дараа: QA зар/хэрэглэгч/багц/мэдэгдэл/гүйлгээ/лог устгаж, `admin_logs_id_seq`-г 1 болгож, дээрх тоотой тулгана. SQL editor-д DELETE ажиллуулахад «Run query» баталгаажуулах товч гардаг.
 
+**2026-12-29-ийн бодит төлөв (зочны зарын QA-ийн дараа):** `ads=1`, `profiles=9`, `auth.users=9`, `wallets=9` (шинэ бодит хэрэглэгч бүртгэгдсэн), `categories=13`, `areas=9`, `vip_plans=3`, `reports=0`, `admin_logs=1` (эзэний өөрийн `moderation = off` бичлэг), `wallet_transactions=0`, `notifications=3`, `rate_events` = 9 `view` мөр (бодит үзэлт). Эдгээр нь QA-ийн үлдэгдэл биш — **бүү устга**.
+
 ## 7. Frontend онцлогууд
 
 - `core.js`-ийн `user` (object|null), `me` (auth uid string, нэвтрээгүй бол `"__anon__"`), `ads` (массив) нь lexical globals; `rowToAd`, `adStatus`, `adExpired`, `adLive` туслахуд.
