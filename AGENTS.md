@@ -25,8 +25,8 @@
 | `website/assets/js/core.js` | Нийтлэг цөм: session/профайл (`user`, `me`), зар (`ads`), категори/байршил, header/footer (`renderHeader`, `renderFooter`), theme (`bgz4_theme`), toast/flash |
 | `website/assets/js/ui.js`, `home.js`, `browse.js`, `ad-form.js`, `my-ads.js`, `wallet.js`, `messages.js`, `my-shop.js`, `profile.js`, `notifications.js`, `favorites.js`, `listing.js`, `search.js`, `auth.js`, `reset.js` | Хуудас бүрийн логик |
 | `website/assets/js/admin.js` + `admin.html` + `assets/css/admin.css` | Marketplace Admin Dashboard — `ADX` namespace, 11 хэсэг, hash routing (`#dash`, `#mod`, `#ads`, …) |
-| `supabase/PHASE*.sql` | DB үе шатны SQL (idempotent, дарааллаар нь Supabase SQL editor-д ажиллуулна). Хамгийн сүүлийнх: `PHASE14_ADMIN.sql` |
-| `supabase/README.md` | Үе 1–15-ын SQL/RPC/RLS/тохиргооны тайлбар |
+| `supabase/PHASE*.sql` | DB үе шатны SQL (idempotent, дарааллаар нь Supabase SQL editor-д ажиллуулна). Хамгийн сүүлийнх: `PHASE15_GUEST_ADS.sql` |
+| `supabase/README.md` | Үе 1–16-ын SQL/RPC/RLS/тохиргооны тайлбар |
 | `SHILJILTIIN_TOLOVLOGOO.md` | Бүх ажлын түүх, шийдвэр, live туршилтын бүртгэл (§1–§18) |
 | `scripts/monitor.mjs` | Хяналтын скрипт |
 
@@ -38,7 +38,7 @@
 4. **Бодит өгөгдөл:** Бодит хэрэглэгчийн зар/профайлыг устгах, эвдэхгүй. Туршилтыг зөвхөн түр QA өгөгдлөөр хийж, дараа нь бүрэн цэвэрлэж, суурь тоотой тулгана.
 5. **Admin session:** Админыг глобал гарах боломжгүй — зөвхөн `SB.auth.signOut({scope:"local"})`.
 6. **Эвдэхгүй байх:** Ажиллаж буй функцийг эвдэхгүй; өөрчлөлт бүрийг live дээр шалгана.
-7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх HTML** (19 үндсэн + үүсгэгдсэн `zar-*.html`, `baganuur-*.html`; нийт 28)-д `?v=N`-ийг `N+1` болгоно (`?v=31` нь одоогийн); дараа нь `node scripts/seo-build.mjs` ажиллуулна. Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
+7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх HTML** (19 үндсэн + үүсгэгдсэн `zar-*.html`, `baganuur-*.html`; нийт 28)-д `?v=N`-ийг `N+1` болгоно (`?v=33` нь одоогийн); дараа нь `node scripts/seo-build.mjs` ажиллуулна. Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
 8. **Deploy:** `firebase deploy --only hosting --project baganuurzar-22851` (Firebase-д нэвтэрсэн байх шаардлагатай).
 9. **Git:** `main` руу commit + push. `git config` өөрчлөхгүй; нууц файл (`.tools/`, zip, лог) gitignore-той. Commit мессеж монголоор, юу/яагаад гэдгийг товч бичнэ.
 10. **Тайлан:** Ажил дуусмагц `SHILJILTIIN_TOLOVLOGOO.md` (шинэ §) болон `supabase/README.md`-д (SQL/тохиргоо өөрчлөгдсөн бол) бичнэ.
@@ -56,10 +56,11 @@
 - **Хүснэгтүүд:** `ads`, `profiles`, `categories`, `areas`, `vip_plans`, `wallets`, `wallet_transactions`, `notifications`, `reports`, `conversations`, `messages`, `favorites`, `shops`, `rate_events`, `app_settings`, `admin_logs`.
 - **`ads` статус:** `pending | active | hidden | rejected | revision`. `ads_guard` trigger (BEFORE INSERT/UPDATE): админ биш хэрэглэгчийн шинэ зар `app_settings.moderation='on'` үед `pending`; `owner`, `is_vip`, `is_featured`, `views_count`, `expires_at`, `moderation_*` зэргийг хэрэглэгч өөрөө өөрчлөхөөс хамгаална; засвар шаардсан (`revision`/`rejected`) зарыг дахин `pending` болгохыг зөвшөөрнө.
 - **`ads_notify_pending` trigger:** `pending` зар үүсэхэд бүх админд мэдэгдэл илгээнэ.
-- **`app_settings`:** `moderation` = `on` (default; шинэ зар хяналтад орно; `off` бол шууд `active`), `demo_payments` = `off`.
+- **`app_settings`:** `moderation` = `on` (default; шинэ зар хяналтад орно; `off` бол шууд `active`), `demo_payments` = `off`, `guest_ads` = `on` (`off` бол бүртгэлгүй зар оруулах хаагдана).
 - **`admin_logs`:** RLS-ээр зөвхөн админ уншина; шууд insert хоригтой — зөвхөн `admin_log()` (security definer)-ээр бичнэ.
 - **Бүх админ RPC:** security definer + `public.is_admin()` шалгалт (`Зөвхөн админ` 42501). `admin_stats`, `admin_get_settings`, `admin_set_setting`, `admin_moderate_ad`, `admin_set_hidden`, `admin_set_featured`, `admin_clear_promo`, `admin_update_ad`, `admin_delete_ad`, `admin_grant_vip` (1–365 хоног, эзэнгүй зард алдаа), `admin_set_user_blocked`, `admin_set_user_role` (өөрийгөө блоклох/эрх хасахыг хориглоно), `admin_area_add/rename/set_active/delete/move`, `admin_cat_add/update/delete/move`, `admin_vip_plan_save` (устгах RPC байхгүй), `admin_topup_action` (батлах → хэтэвч + notification), `admin_clear_reports`, `admin_log_action`.
 - **Хэрэглэгчийн RPC:** `set_ad_status` (эзэн зөвхөн active↔hidden; pending/rejected/revision-ыг өөрчлөхгүй), `resubmit_ad` (revision/rejected → pending), `renew_ad`, `search_ads`, `get_categories`, `get_areas`, `add_notification`, `reports_rate_guard` (блоклогдсон хэрэглэгч гомдол гаргахгүй) г.м.
+- **Зочны RPC:** `create_guest_ad(p_title, p_description, p_category, p_subcategory, p_sub2, p_area, p_phone, p_seller, p_attrs, p_price, p_images)` — security definer, зөвхөн `anon` дуудах боломжтой (нэвтэрсэн хэрэглэгч 42501). Зар `owner = null`-тай, `app_settings.moderation`-г дагаж `pending`/`active`; нэг IP-д 24 цагт 5 зар (`rl_ip()` + `rl_check('guest_ad', …)`); зураг зөвхөн `res.cloudinary.com/vofp1gaj/` (≤8); `app.ad_bypass` тохиргоогоор `ads_guard`-г алгасна. Зочны зарыг засах/устгах боломжгүй — зөвхөн админ (`admin_update_ad`, `admin_delete_ad`). Эх сурвалж: `supabase/PHASE15_GUEST_ADS.sql`.
 - **Эрх:** `profiles.role` = `user | admin`; `profiles.is_blocked`, `blocked_at`, `blocked_reason`.
 - **Гарын үсэг:** `admin_moderate_ad(p_ad, p_action 'approve'|'reject'|'revision', p_note)`; `admin_grant_vip(p_ad, p_days)`; `admin_set_user_blocked(p_user, p_blocked, p_reason)`; `admin_set_user_role(p_user, p_role)`; `admin_topup_action(p_tx, p_confirm)`; `admin_set_featured(p_ad, p_on)`; `admin_clear_reports(p_ad)` (null = бүгд). Бүрэн жагсаалт: `supabase/PHASE14_ADMIN.sql`, `supabase/README.md` Үе 15.
 

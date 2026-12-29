@@ -348,3 +348,17 @@ Admin хэсгийг бүхэлд нь шинэчилсэн. `supabase/PHASE14_A
   2. `admin_area_move` — `select array_agg(a.name order by a.sort, a.id) into v_ids` илүүц мөр нь `bigint[]`-д текст оноож «invalid input syntax for type bigint» алдаа өгч байсныг хассан.
   Хоёр засварыг SQL файлд оруулж, live функцүүдэд мөн ажиллуулсан.
 - **Тэмдэглэл:** лог зөвхөн RPC-үүд дотроос бичигдэнэ (SQL editor-оос шууд хийсэн өөрчлөлт `admin_logs`-д орохгүй); `moderation`='off' үед шинэ зар шууд `active` болно; `demo_payments`='on' үед demo төлбөрийн урсгал идэвхжинэ. Live QA-ийн дараа бүх туршилтын өгөгдөл (QA зар, хэрэглэгч, багц, лог, гүйлгээ) устгаж, суурь буцаасан: `ads=1 profiles=8 categories=13 areas=9 vip_plans=3 reports=0 admin_logs=0 wallet_transactions=0 notifications=3`. Дэлгэрэнгүй: `SHILJILTIIN_TOLOVLOGOO.md` §18.
+
+## Үе 16 — Бүртгэлгүй (зочны) зар оруулах (`PHASE15_GUEST_ADS.sql`) — 2026-12-29
+
+Энгийн зарыг бүртгэлгүйгээр оруулах боломж нээсэн; **VIP/онцлох, зар засах/устгах зөвхөн нэвтэрсэн хэрэглэгчид**. `supabase/PHASE15_GUEST_ADS.sql`-ийг SQL editor-д ажиллуулна (идемпотент), дараа нь `?v=33` deploy хийнэ.
+
+- **Тохиргоо:** `app_settings.guest_ads` = `on` (анхны утга). `off` болбол бүртгэлгүй зар оруулах хаагдаж «Бүртгэлгүй зар оруулах түр хаагдсан байна. Эхлээд нэвтэрнэ үү» (42501) гарна.
+- **RPC `create_guest_ad(p_title, p_description, p_category, p_subcategory, p_sub2, p_area, p_phone, p_seller, p_attrs, p_price, p_images)` → jsonb `{id, status}`:** security definer, `search_path = public`; `execute` зөвхөн `anon`-д (нэвтэрсэн хэрэглэгч дуудвал 42501).
+  - Зар `owner = null`-тай үүснэ → засах/устгах/VIP/онцлох боломжгүй (зөвхөн админ RPC).
+  - Статус `app_settings.moderation`-г дагана: `on` → `pending`, `off` → `active`; `tag = 'Шинэ'`, `expires_at = now() + 30 days`.
+  - Хурд хязгаар: `rl_check('guest_ad', md5('ip:' || rl_ip()), 5, interval '24 hours')` — нэг IP-д 24 цагт 5 зар (IP хаш хэлбэрээр `rate_events`-д хадгалагдана).
+  - Оролтын шалгалт: гарчиг 1–120, тайлбар ≤2000, ангилал 1–80, дэд ангилал ≤80, байршил 1–80, утас `^[0-9]{8,12}$`, дэлгүүрийн нэр ≤60, үнэ 0…10^12, `attrs` нь jsonb object ≤4000 байт, зураг ≤8 ширхэг бөгөөд зөвхөн `https://res.cloudinary.com/vofp1gaj/` (≤500 тэмдэгт).
+  - `set_config('app.ad_bypass','on',true)`-ээр `guard_ad_fields`/`ads_rate_guard` trigger-уудыг тойрно.
+- **Фронт (`?v=33`):** `ad-form.js` — нэвтэрээгүй үед `SB.rpc("create_guest_ad", …)` салбар; `edit-ad.html` болон `post-ad.html?shop=1` зөвхөн **нэвтэрээгүй** үед «Нэвтрэх»/«Бүртгүүлэх» хаалт харуулна (`!user && (isEdit || shopReq)`); `post-ad.html`-д `#guestNote` мэдэгдэл. Бүх 28 HTML `?v=33`.
+

@@ -209,6 +209,13 @@ function initPostForm(){
   $("fH").textContent="Шинэ зар оруулах";
   const sp=new URLSearchParams(location.search);
   shopFlow=sp.get("shop")==="1"&&!!myShop;
+  const gn=$("guestNote");
+  if(gn){
+    if(!user){
+      gn.hidden=false;
+      gn.innerHTML=`<span>Та бүртгэлгүйгээр зар оруулж байна. Зар засах, устгах, VIP болон онцлох боломж зөвхөн нэвтэрсэн хэрэглэгчид байна. <a href="login.html?next=${encodeURIComponent(currentPage())}">Нэвтрэх</a> · <a href="register.html?next=${encodeURIComponent(currentPage())}">Бүртгүүлэх</a></span>`;
+    }else{gn.hidden=true;gn.innerHTML=""}
+  }
   const dr0=loadDraft();
   const drPre=dr0&&shopFlow&&!dr0.title.trim()&&!dr0.cat&&!dr0.sub&&!dr0.sub2&&!dr0.desc.trim()&&!(dr0.images&&dr0.images.length)&&!Object.keys(dr0.attrs||{}).length&&(dr0.price===null||dr0.price===undefined);
   if(drPre)dropDraft();
@@ -306,7 +313,7 @@ $("adForm").addEventListener("submit",async e=>{
   if(imgBusy>0){toast("Зураг боловсруулж дуустал түр хүлээнэ үү");return}
   if(!validate()){step(1);return}
   {const hp=$("fSite"); if(hp&&hp.value.trim()){lastSubmit=0;toast("Зар нийтлэхэд алдаа гарлаа — дахин оролдоно уу");return}}
-  if(!user){lastSubmit=0;toast("Зар оруулахын тулд эхлээд нэвтэрнэ үү");return}
+  if(!user&&editId!==null){lastSubmit=0;toast("Зар засахын тулд эхлээд нэвтэрнэ үү");return}
   const data={title:$("fT").value.trim(),cat:$("fC").value,sub:$("fS").value,sub2:$("fS2").disabled?"":$("fS2").value,attrs:readAttrs(),price:$("fNeg").checked?0:Number($("fP").value),area:$("fA").value,
     phone:normPhone($("fPh").value),seller:$("fSell").value.trim(),desc:$("fD").value.trim(),images:[...adImgs]};
   const payload={title:data.title,description:data.desc,category:data.cat,subcategory:data.sub||"",sub2:data.sub2||"",area:data.area,
@@ -326,6 +333,16 @@ $("adForm").addEventListener("submit",async e=>{
       formDirty=false;
       flash(resubmit?"Зар засварлагдаж, дахин хяналтад илгээгдлээ":"Зар шинэчлэгдлээ");
       location.href="listing.html?id="+editId;
+    }else if(!user){
+      const {data:res,error}=await SB.rpc("create_guest_ad",{p_title:data.title,p_description:data.desc,p_category:data.cat,
+        p_subcategory:data.sub||"",p_sub2:data.sub2||"",p_area:data.area,p_phone:data.phone,p_seller:data.seller||"",
+        p_attrs:data.attrs,p_price:data.price,p_images:data.images});
+      if(error)throw error;
+      dropDraft(); clearTimeout(draftT); draftT=null;
+      formDirty=false;
+      const pend=res&&res.status==="pending";
+      flash(pend?"Таны зар хяналтад илгээгдлээ. Админ баталгаажуулсны дараа нийтлэгдэнэ":"Таны зар амжилттай нийтлэгдлээ. Засах, устгахын тулд бүртгүүлж нэвтэрнэ үү");
+      location.href="index.html";
     }else{
       const {data:row,error}=await SB.from("ads").insert({...payload,tag:"Шинэ"}).select().single();
       if(error)throw error;
@@ -352,12 +369,15 @@ window.addEventListener("pagehide",()=>{
   if(editId===null&&formDirty)saveDraft(true);
 });
 boot(document.body.dataset.form==="edit"?"edit":"post").then(()=>{
-  if(!user){
+  const isEdit=document.body.dataset.form==="edit";
+  const shopReq=new URLSearchParams(location.search).get("shop")==="1";
+  if(!user&&(isEdit||shopReq)){
     const w=$("formWrap"); if(!w)return;
-    w.innerHTML=`<div class="empty">Зар оруулахын тулд эхлээд нэвтэрнэ үү.<br><br><a class="btn btn-gold" href="login.html?next=${encodeURIComponent(currentPage())}">Нэвтрэх</a> <a class="btn btn-line" href="register.html?next=${encodeURIComponent(currentPage())}">Бүртгүүлэх</a></div>`;
+    const why=isEdit?"Зар засахын тулд эхлээд нэвтэрнэ үү.":"Дэлгүүрийн бараа нэмэхийн тулд эхлээд нэвтэрнэ үү.";
+    w.innerHTML=`<div class="empty">${why}<br><br><a class="btn btn-gold" href="login.html?next=${encodeURIComponent(currentPage())}">Нэвтрэх</a> <a class="btn btn-line" href="register.html?next=${encodeURIComponent(currentPage())}">Бүртгүүлэх</a></div>`;
     return;
   }
   refillFormOptions();
-  if(document.body.dataset.form==="edit")initEditForm();
+  if(isEdit)initEditForm();
   else initPostForm();
 });
