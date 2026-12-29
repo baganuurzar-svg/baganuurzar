@@ -34,7 +34,7 @@
 4. **Бодит өгөгдөл:** Бодит хэрэглэгчийн зар/профайлыг устгах, эвдэхгүй. Туршилтыг зөвхөн түр QA өгөгдлөөр хийж, дараа нь бүрэн цэвэрлэж, суурь тоотой тулгана.
 5. **Admin session:** Админыг глобал гарах боломжгүй — зөвхөн `SB.auth.signOut({scope:"local"})`.
 6. **Эвдэхгүй байх:** Ажиллаж буй функцийг эвдэхгүй; өөрчлөлт бүрийг live дээр шалгана.
-7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх 19 HTML** дахь `?v=N`-ийг `N+1` болгоно (`?v=26` нь одоогийн). Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
+7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх 19 HTML** дахь `?v=N`-ийг `N+1` болгоно (`?v=27` нь одоогийн). Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
 8. **Deploy:** `firebase deploy --only hosting --project baganuurzar-22851` (Firebase-д нэвтэрсэн байх шаардлагатай).
 9. **Git:** `main` руу commit + push. `git config` өөрчлөхгүй; нууц файл (`.tools/`, zip, лог) gitignore-той. Commit мессеж монголоор, юу/яагаад гэдгийг товч бичнэ.
 10. **Тайлан:** Ажил дуусмагц `SHILJILTIIN_TOLOVLOGOO.md` (шинэ §) болон `supabase/README.md`-д (SQL/тохиргоо өөрчлөгдсөн бол) бичнэ.
@@ -72,7 +72,7 @@ QA-ийн дараа: QA зар/хэрэглэгч/багц/мэдэгдэл/г�
 - Header/footer `core.js`-д рендэрлэгддэг; footer-ийн «Админ» холбоос (`#footAdmin`) зөвхөн `user.role === "admin"` үед харагдана (`updateAdminLink()`).
 - Үйлчилгээний нөхцөл: `terms.html` (footer-ийн `footlinks`-д холбоос). `register.html`-д заавал тэмдэглэх `#rTerms` checkbox (`auth.js` бүртгэлийн submit-д шалгаж, тэмдэглээгүй бол toast + `.bad`), `post-ad.html`/`edit-ad.html`-ийн 3-р алхамд `.polnote` холбоос.
 - Theme: `document.documentElement.dataset.theme` (`light` default / `dark`), localStorage `bgz4_theme`.
-- Хуваалцах зураг: `website/assets/images/og-image.png` (1200×630). Бүх 19 HTML-д `og:site_name/locale/type/title/description/url/image` (+ `image:width/height/type/alt`) болон `twitter:card=summary_large_image/title/description/image` meta байна; `og:image`/`twitter:image` абсолют хаяг `https://baganuurzar.ub.mn/assets/images/og-image.png?v=2` (зураг солиход `?v=`-г нэмэгдүүлж кэш таслана). `og:url` = нүүр `https://baganuurzar.ub.mn/`, бусад `https://baganuurzar.ub.mn/<хуудас>.html`; `fb:app_id` = `2114403892610187` (Meta апп «БАГАНУУРЫН ЗАР»). `firebase.json`: `/` болон `**/*.html` нь `no-cache`, `.js/.css` нь 1 жил immutable.
+- Хуваалцах зураг: `website/assets/images/og-image.jpg` (1200×630, ≈110 KB, OG-д ашигладаг) + `og-image.png` (804 KB, хадгалагдсан). Бүх 19 HTML-д `og:site_name/locale/type/title/description/url/image` (+ `image:width/height/type/alt`) болон `twitter:card=summary_large_image/title/description/image` meta байна; `og:image`/`twitter:image` абсолют хаяг `https://baganuurzar.ub.mn/assets/images/og-image.jpg` (query-гүй; зураг солиход шинэ файлын нэр хэрэглэнэ). `og:url` = нүүр `https://baganuurzar.ub.mn/`, бусад `https://baganuurzar.ub.mn/<хуудас>.html`; `fb:app_id` = `2114403892610187` (Meta апп «БАГАНУУРЫН ЗАР»). `firebase.json`: `/` болон `**/*.html` нь `no-cache`, `.js/.css` нь 1 жил immutable.
 - `config.js`: `WALLET_ENABLED: false` (хэтэвч/VIP UI хаалттай; `true` болгоход нээгдэнэ).
 
 ## 8. QA шалгах жагсаалт
