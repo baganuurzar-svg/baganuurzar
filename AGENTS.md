@@ -11,13 +11,17 @@
 - **Имэйл:** Resend SMTP (`noreply@baganuurzar.ub.mn`), DNS Datacom
 - **CAPTCHA:** Cloudflare Turnstile (Supabase Auth captcha ON)
 - **GitHub:** `baganuurzar-svg/baganuurzar` (public), үндсэн салбар `main`
-- **Автомат хяналт:** `.github/workflows/monitor.yml` + `scripts/monitor.mjs` (15 мин тутам, 32 шалгалт; алдаа гарвал `monitor` label-тэй issue)
+- **Автомат хяналт:** `.github/workflows/monitor.yml` + `scripts/monitor.mjs` (15 мин тутам, 44 шалгалт; алдаа гарвал `monitor` label-тэй issue)
+- **SEO автоматжуулалт:** `.github/workflows/seo.yml` → `scripts/seo-build.mjs` (15 мин тутам зар/ангиллын статик хуудас болон `sitemap.xml`-г Supabase-ийн идэвхтэй заруудaас дахин үүсгэж `main` руу commit хийнэ)
 
 ## 2. Бүтэц
 
 | Зам | Агуулга |
 |---|---|
-| `website/` | Статик сайт: 19 HTML (`index, search, listing, post-ad, edit-ad, my-ads, favorites, messages, my-shop, notifications, profile, wallet, login, register, reset-password, safety, terms, admin, 404`), `assets/css/style.css`, `assets/css/admin.css`, `assets/js/*.js`, `assets/js/config.js` |
+| `website/` | Статик сайт: 19 үндсэн HTML (`index, search, listing, post-ad, edit-ad, my-ads, favorites, messages, my-shop, notifications, profile, wallet, login, register, reset-password, safety, terms, admin, 404`), `assets/css/style.css`, `assets/css/admin.css`, `assets/js/*.js`, `assets/js/config.js`, `robots.txt`, `sitemap.xml`, `assets/images/logo-512.png` |
+| `website/zar-<id>.html`, `website/baganuur-*.html` | **Автоматаар үүсгэгддэг** (гараар засварлахгүй) — идэвхтэй зар бүрийн SSR хуудас (`zar-<id>.html`) болон 8 ангиллын SEO хуудас (`baganuur-zar, -hudaldaa, -ajlyn-zar, -bair-turees, -avtomashin, -hool-hurgelt, -taksi, -uilchilgee`). Эх сурвалж: `scripts/seo-build.mjs` |
+| `scripts/seo-build.mjs` | SEO генератор: Supabase REST-ээс идэвхтэй заруудыг татаж `zar-<id>.html`, 8 ангиллын хуудас, `sitemap.xml`-г бичнэ; `?v=N`-ийг `index.html`-ээс уншина; `robots.txt`-д хүрэхгүй |
+| `.github/workflows/seo.yml` | 15 мин тутам `seo-build.mjs` ажиллуулж, өөрчлөлт гарвал `website/`-г `main` руу commit + push |
 | `website/assets/js/core.js` | Нийтлэг цөм: session/профайл (`user`, `me`), зар (`ads`), категори/байршил, header/footer (`renderHeader`, `renderFooter`), theme (`bgz4_theme`), toast/flash |
 | `website/assets/js/ui.js`, `home.js`, `browse.js`, `ad-form.js`, `my-ads.js`, `wallet.js`, `messages.js`, `my-shop.js`, `profile.js`, `notifications.js`, `favorites.js`, `listing.js`, `search.js`, `auth.js`, `reset.js` | Хуудас бүрийн логик |
 | `website/assets/js/admin.js` + `admin.html` + `assets/css/admin.css` | Marketplace Admin Dashboard — `ADX` namespace, 11 хэсэг, hash routing (`#dash`, `#mod`, `#ads`, …) |
@@ -34,7 +38,7 @@
 4. **Бодит өгөгдөл:** Бодит хэрэглэгчийн зар/профайлыг устгах, эвдэхгүй. Туршилтыг зөвхөн түр QA өгөгдлөөр хийж, дараа нь бүрэн цэвэрлэж, суурь тоотой тулгана.
 5. **Admin session:** Админыг глобал гарах боломжгүй — зөвхөн `SB.auth.signOut({scope:"local"})`.
 6. **Эвдэхгүй байх:** Ажиллаж буй функцийг эвдэхгүй; өөрчлөлт бүрийг live дээр шалгана.
-7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх 19 HTML** дахь `?v=N`-ийг `N+1` болгоно (`?v=27` нь одоогийн). Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
+7. **Хувилбар:** JS/CSS/HTML өөрчлөгдөх бүрд **бүх HTML** (19 үндсэн + үүсгэгдсэн `zar-*.html`, `baganuur-*.html`; нийт 28)-д `?v=N`-ийг `N+1` болгоно (`?v=29` нь одоогийн); дараа нь `node scripts/seo-build.mjs` ажиллуулна. Firebase нь `.js/.css`-ийг 1 жил immutable кэшлэдэг тул үүнийг алгасаж болохгүй.
 8. **Deploy:** `firebase deploy --only hosting --project baganuurzar-22851` (Firebase-д нэвтэрсэн байх шаардлагатай).
 9. **Git:** `main` руу commit + push. `git config` өөрчлөхгүй; нууц файл (`.tools/`, zip, лог) gitignore-той. Commit мессеж монголоор, юу/яагаад гэдгийг товч бичнэ.
 10. **Тайлан:** Ажил дуусмагц `SHILJILTIIN_TOLOVLOGOO.md` (шинэ §) болон `supabase/README.md`-д (SQL/тохиргоо өөрчлөгдсөн бол) бичнэ.
@@ -74,6 +78,7 @@ QA-ийн дараа: QA зар/хэрэглэгч/багц/мэдэгдэл/г�
 - Theme: `document.documentElement.dataset.theme` (`light` default / `dark`), localStorage `bgz4_theme`.
 - Хуваалцах зураг: `website/assets/images/og-image.jpg` (1200×630, ≈110 KB, OG-д ашигладаг) + `og-image.png` (804 KB, хадгалагдсан). Бүх 19 HTML-д `og:site_name/locale/type/title/description/url/image` (+ `image:width/height/type/alt`) болон `twitter:card=summary_large_image/title/description/image` meta байна; `og:image`/`twitter:image` абсолют хаяг `https://baganuurzar.ub.mn/assets/images/og-image.jpg` (query-гүй; зураг солиход шинэ файлын нэр хэрэглэнэ). `og:url` = нүүр `https://baganuurzar.ub.mn/`, бусад `https://baganuurzar.ub.mn/<хуудас>.html`; `fb:app_id` = `2114403892610187` (Meta апп «БАГАНУУРЫН ЗАР»). `firebase.json`: `/` болон `**/*.html` нь `no-cache`, `.js/.css` нь 1 жил immutable.
 - `config.js`: `WALLET_ENABLED: false` (хэтэвч/VIP UI хаалттай; `true` болгоход нээгдэнэ).
+- **SEO:** `robots.txt` нь `sitemap.xml`-ийг заана, хувийн/нэвтрэх хуудсууд (`admin, wallet, messages, notifications, profile, my-ads, my-shop, favorites, post-ad, edit-ad, login, register, reset-password, 404`) нь `noindex, follow` + `Disallow`. `search.html`, `listing.html`, `safety.html`, `terms.html`, `index.html` нь canonical + BreadcrumbList/Organization/WebSite JSON-LD-тэй. `listing.js` нь `listing.html?id=N` дээр canonical/`og:url`-г `zar-<id>.html` рүү (идэвхтэй зар бол) JS-ээр сольж, title/description/OG-г динамикаар бичнэ; `ui.js` картын `cover`/гарчиг нь `listing.html?id=` руу жинхэнэ `<a>` холбоос. үүсгэгдсэн зар/ангиллын хуудсууд нь бүрэн статик SSR (Googlebot-д JS-гүйгээр агуулга харагдана) + ижил апп JS-тэй.
 
 ## 8. QA шалгах жагсаалт
 

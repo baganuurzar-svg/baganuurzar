@@ -1,0 +1,20 @@
+User-agent: *
+Allow: /
+
+# Хувийн / зөвхөн нэвтэрсэн хэрэглэгчид зориулсан хуудсууд
+Disallow: /admin.html
+Disallow: /wallet.html
+Disallow: /messages.html
+Disallow: /notifications.html
+Disallow: /profile.html
+Disallow: /my-ads.html
+Disallow: /my-shop.html
+Disallow: /favorites.html
+Disallow: /post-ad.html
+Disallow: /edit-ad.html
+Disallow: /login.html
+Disallow: /register.html
+Disallow: /reset-password.html
+Disallow: /404.html
+
+Sitemap: https://baganuurzar.ub.mn/sitemap.xml

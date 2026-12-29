@@ -13,6 +13,9 @@ const PAGES = [
   "my-ads.html", "favorites.html", "messages.html", "notifications.html",
   "profile.html", "login.html", "register.html", "reset-password.html",
   "safety.html", "terms.html", "wallet.html", "my-shop.html", "admin.html",
+  "baganuur-zar.html", "baganuur-hudaldaa.html", "baganuur-ajlyn-zar.html",
+  "baganuur-bair-turees.html", "baganuur-avtomashin.html", "baganuur-hool-hurgelt.html",
+  "baganuur-taksi.html", "baganuur-uilchilgee.html",
 ];
 
 const results = [];
@@ -70,6 +73,35 @@ for (const p of PAGES) {
 await check("www хаяг", async () => {
   const r = await fetchPage(`${WWW}/index.html`);
   log("www хаяг", r.status === 200 && r.len > 500, `HTTP ${r.status}`);
+});
+
+// 1.2. SEO: robots.txt, sitemap.xml, canonical, JSON-LD, зар хуудас
+await check("robots.txt", async () => {
+  const r = await fetch(SITE + "/robots.txt", { signal: T(), headers: { "cache-control": "no-cache" } });
+  const body = await r.text();
+  const ok = r.status === 200 && /User-agent:\s*\*/i.test(body) && body.includes("Sitemap: " + SITE + "/sitemap.xml");
+  log("robots.txt", ok, "HTTP " + r.status);
+});
+let sitemapBody = "";
+await check("sitemap.xml", async () => {
+  const r = await fetch(SITE + "/sitemap.xml", { signal: T(), headers: { "cache-control": "no-cache" } });
+  sitemapBody = await r.text();
+  const ok = r.status === 200 && sitemapBody.includes("<urlset") && sitemapBody.includes("<loc>" + SITE + "/</loc>");
+  log("sitemap.xml", ok, "HTTP " + r.status + ", " + (sitemapBody.match(/<url>/g) || []).length + " URL");
+});
+await check("Нүүр canonical + JSON-LD", async () => {
+  const r = await fetch(SITE + "/", { signal: T(), headers: { "cache-control": "no-cache" } });
+  const body = await r.text();
+  const ok = r.status === 200 && body.includes('rel="canonical" href="' + SITE + '/"') && body.includes("application/ld+json") && body.includes('"SearchAction"');
+  log("Нүүр canonical + JSON-LD", ok, "HTTP " + r.status);
+});
+await check("Sitemap-ийн зар хуудас", async () => {
+  const m = sitemapBody.match(/<loc>(https:\/\/[^<]+\/zar-\d+\.html)<\/loc>/);
+  if (!m) { log("Sitemap-ийн зар хуудас", true, "идэвхтэй зар алга — алгасав"); return; }
+  const r = await fetch(m[1], { signal: T(), headers: { "cache-control": "no-cache" } });
+  const body = await r.text();
+  const ok = r.status === 200 && body.includes("application/ld+json") && body.includes('rel="canonical" href="' + m[1] + '"');
+  log("Sitemap-ийн зар хуудас", ok, "HTTP " + r.status + " " + m[1].replace(SITE, ""));
 });
 
 // 2. DNS бичлэгүүд (Google DoH)

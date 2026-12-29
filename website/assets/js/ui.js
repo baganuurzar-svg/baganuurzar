@@ -7,7 +7,7 @@ const SVC={
 };
 const shopKeyOf=a=>{const p=normPhone(a.phone);return p?"p:"+p:"o:"+(a.owner||"")};
 function vipCard(a){
-  return `<div class="vitem"><button class="cover" type="button" onclick="openDetail(${a.id})" aria-label="${esc(a.title)} — дэлгэрэнгүй"></button><div class="photo"><img src="${esc(imgCard(a.images?.[0]))}" alt="${esc(a.title)}" loading="lazy" onerror="${IMGERR}"><span class="tag">${vipTag(a)}</span></div><div class="body"><h3>${esc(a.title)}</h3><div class="price">${money(a.price)}</div><small class="vmeta">${ic("pin")} ${esc(a.area)}${a.vipUntil?" · "+vipLeftTxt(a.vipUntil):""}</small></div></div>`;
+  return `<div class="vitem"><a class="cover" href="listing.html?id=${a.id}" aria-label="${esc(a.title)} — дэлгэрэнгүй"></a><div class="photo"><img src="${esc(imgCard(a.images?.[0]))}" alt="${esc(a.title)}" loading="lazy" onerror="${IMGERR}"><span class="tag">${vipTag(a)}</span></div><div class="body"><h3><a class="ct" href="listing.html?id=${a.id}">${esc(a.title)}</a></h3><div class="price">${money(a.price)}</div><small class="vmeta">${ic("pin")} ${esc(a.area)}${a.vipUntil?" · "+vipLeftTxt(a.vipUntil):""}</small></div></div>`;
 }
 function payRow(t,who){
   const st=PAY_ST[t.status]||["—",""], top=t.type==="topup", paid=t.status==="paid";
@@ -21,11 +21,11 @@ function card(a,shop){
   const on=favs.has(a.id), st=adStatus(a), hid=st==="hidden", exp=!hid&&adExpired(a), live=st==="active"&&!exp, vip=isVipActive(a);
   const tag=hid?ic("ban")+" Нуугдсан":(st==="pending"?"Хяналт хүлээж байна":(st==="revision"?"Засвар шаардсан":(st==="rejected"?"Татгалзсан":(exp?ic("clock")+" Хугацаа дууссан":(vip?vipTag(a):esc(a.tag||a.cat))))));
   return `<article class="card${vip&&live?" vip":""}${live?"":" hid"}${shop?" shopcard":""}">
-    <button class="cover" type="button" onclick="openDetail(${a.id})" aria-label="${esc(a.title)} — дэлгэрэнгүй"></button>
+    <a class="cover" href="listing.html?id=${a.id}" aria-label="${esc(a.title)} — дэлгэрэнгүй"></a>
     <div class="photo"><img src="${esc(imgCard(a.images?.[0]))}" alt="${esc(a.title)}" loading="lazy" onerror="${IMGERR}">
       <span class="tag">${tag}</span>
       <button class="fav${on?" on":""}" type="button" onclick="toggleFav(${a.id})" aria-label="Хадгалах" aria-pressed="${on}">${on?"♥":"♡"}</button></div>
-    <div class="body"><h3>${esc(a.title)}</h3><div class="price">${money(a.price)}</div>
+    <div class="body"><h3><a class="ct" href="listing.html?id=${a.id}">${esc(a.title)}</a></h3><div class="price">${money(a.price)}</div>
       <div class="meta"><span>${ic("pin")} ${esc(a.area)}</span><span${shop?' class="shopmeta"':""}>${shop?ic("store")+" "+esc(shop):esc(a.sub2||a.sub||a.cat)}</span></div></div></article>`;
 }
 function openDetail(id){location.href="listing.html?id="+id}

@@ -6,7 +6,9 @@
 
 | Зам | Агуулга |
 |---|---|
-| `website/` | Статик сайт (19 HTML хуудас + `assets/`), Firebase Hosting-д deploy хийнэ |
+| `website/` | Статик сайт (19 үндсэн HTML + автоматаар үүсэх `zar-<id>.html`, `baganuur-*.html`, `robots.txt`, `sitemap.xml`, `assets/`), Firebase Hosting-д deploy хийнэ |
+| `scripts/seo-build.mjs` | SEO генератор: идэвхтэй зар/ангиллын SSR хуудас болон `sitemap.xml`-г Supabase-ээс үүсгэнэ |
+| `.github/workflows/seo.yml` | GitHub Actions: 15 мин тутам SEO хуудсуудыг шинэчилж, өөрчлөлтийг `main` руу commit хийнэ |
 | `scripts/monitor.mjs` | Автомат хяналтын скрипт (сайт, DNS, SSL, Supabase, Cloudinary) |
 | `.github/workflows/monitor.yml` | GitHub Actions: 15 мин тутам хяналт ажиллуулж, алдаа гарвал issue нээнэ |
 | `supabase/` | Supabase SQL үе шатууд + тохиргооны баримт (`README.md`) |

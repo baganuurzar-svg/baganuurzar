@@ -1,0 +1,31 @@
+name: SEO (Sitemap ба зар/ангиллын хуудас)
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: SEO файлуудыг үүсгэх
+        run: node scripts/seo-build.mjs
+      - name: Өөрчлөлт байвал commit + push
+        run: |
+          git config user.name "baganuurzar-svg"
+          git config user.email "baganuurzar-svg@users.noreply.github.com"
+          git add website
+          if git diff --cached --quiet; then
+            echo "Өөрчлөлтгүй — sitemap, зар/ангиллын хуудсууд хүчинтэй байна."
+          else
+            git commit -m "SEO: sitemap болон зар/ангиллын хуудсыг автоматаар шинэчлэв"
+            git push origin HEAD:main
+          fi
