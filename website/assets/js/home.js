@@ -14,7 +14,7 @@ function bnHTML(V,cur){
   const slides=V.map((a,i)=>{
     const pv=paidVipActive(a), on=i===cur;
     return `<article class="bnslide" aria-roledescription="slide" aria-label="${i+1} / ${n}"${on?"":' aria-hidden="true"'}>
-      <div class="bnbg"><img src="${esc(imgBn(a.images?.[0]))}" alt=""${on?"":' loading="lazy"'} onerror="${IMGERR}"></div>
+      <div class="bnbg"><img src="${esc(imgBn(a.images?.[0]))}" alt=""${on?' fetchpriority="high"':' loading="lazy"'} onerror="${IMGERR}"></div>
       <div class="bnbody">
         <span class="bntag">${vipTag(a)}</span>
         <h3 class="bnttl">${esc(a.title)}</h3>
