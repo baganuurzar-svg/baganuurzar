@@ -82,7 +82,7 @@ async function renderResults(){
     grid.innerHTML=L.length?L.map(a=>card(a,inShop?(shName.get(shopKeyOf(a))||a.seller||""):"")).join(""):`<div class="empty">${emptyHTML}</div>`;
     const rest=Math.max(0,(total||0)-L.length);
     $("more").innerHTML=rest>0?`<button class="btn btn-line" onclick="more()">Илүү үзэх (${rest})</button>`:"";
-    $("shown").textContent=inShop?(total||0)+" бараа":(total||0)+" зар";
+    if($("shown"))$("shown").textContent=inShop?(total||0)+" бараа":(total||0)+" зар";
   };
   const seq=++rpcSeq;
   if(SB&&typeof SB.rpc==="function"&&!(inShop&&!shopKey)){
