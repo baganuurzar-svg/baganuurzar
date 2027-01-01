@@ -965,3 +965,10 @@ Authentication → URL Configuration:
   - **Код:** `website/index.html`-ээс `<section id="about">` блок бүхэлдээ (eyebrow + h1 + `p.muted` + `nav.seonav`) хасагдсан; промо хэсгээс шууд `</main>` руу шилжинэ. `.seonav` CSS хэвээр үлдсэн (өөр хуудас ашиглахгүй, хор хөнөөлгүй); ангиллын 8 статик SEO хуудас (`baganuur-*.html`) болон sitemap-д хэвээр байна.
   - **Хувилбар:** бүх 30 HTML `?v=38` → `?v=39`; `node scripts/seo-build.mjs` (sitemap 15 URL, ?v=39); `validate.cjs` → `files=30 sitemap=15 ALL STATIC CHECKS OK`; deploy амжилттай.
   - **Live QA:** `index.html` — `core.js?v=39`, console error 0; `#about` байхгүй, `.seonav` = 0; мобайл 390px толгой 118px + `.mctarow` хэвийн; харанхуй горимын desktop скриншот — промо баннер, ангиллын чипс, «Сүүлийн зарууд» эвдрэлгүй; `node scripts/monitor.mjs` → **44/44 OK**.
+
+
+- **`?v=39` → `?v=40` — Нүүр хуудаснаас «Сүүлийн зарууд» гарчгийг хасав (2027-01-01, эзэний хүсэлтээр):**
+  - **Хүсэлт:** нүүр хуудасны «Шинээр нэмэгдсэн / Сүүлийн зарууд» гарчгийн блок шаардлагагүй — хасах.
+  - **Код:** `website/index.html` — `#listings .head` доторх гарчгийн бүлэг (`span.eyebrow` + `h2#ttl`) хасагдсан; `#shown` («3 зар») тоолуур баруун талд `margin-left:auto`-тай үлдэж, `#svcClear` («✕ Бүх зар») хэвээр (үйлчилгээ/дэлгүүр горимд гарна). `browse.js`: `$("ttl")`-ийг `if(ttl)`-ээр хамгаалсан (search.html-д `#ttl` хэвээр ажиллана; index дээр байхгүй тул алдаа өгөхгүй). Ангилал сонгоход гарчгийн оронд чипсийн `on` төлөвөөр сонголт харагдана.
+  - **Хувилбар:** бүх 30 HTML `?v=39` → `?v=40`; `node scripts/seo-build.mjs` (sitemap 15 URL, ?v=40); `node --check browse.js` OK; `validate.cjs` → `files=30 sitemap=15 ALL STATIC CHECKS OK`; deploy амжилттай.
+  - **Live QA:** `index.html` — `core.js?v=40`, console error 0; `#ttl` байхгүй, `#listings .eyebrow` = 0, `#shown` = «3 зар», карт 3; ангилал `pickCat` алдаагүй; desktop гэрэл + мобайл 390px харанхуй скриншот — «3 ЗАР» баруун талд, эрэмбэ/шүүлтүүр/карт эвдрэлгүй; `search.html`, `listing.html`, `baganuur-zar.html` — error 0; `node scripts/monitor.mjs` → **44/44 OK**.

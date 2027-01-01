@@ -70,7 +70,8 @@ async function renderResults(){
     else if(ownEmpty)emptyHTML=`Таны дэлгүүрт одоогоор бараа алга.<br><br><a class="btn btn-gold" href="post-ad.html?shop=1">＋ Бараа нэмэх</a>`;
     else emptyHTML="Хайлтад тохирох бараа олдсонгүй. Өөр үгээр хайх эсвэл шүүлтүүрээ өөрчилнө үү.";
   }else emptyHTML="Ийм зар одоогоор алга байна. Өөр үгээр хайх эсвэл ангиллаа солино уу.";
-  $("ttl").textContent=inShop?(shopKey?(SH.find(s=>s.key===shopKey)?.name||"Дэлгүүр"):"Дэлгүүрийн бараа"):(svcCur?SVC[svcCur].label:(cur==="Бүгд"?"Сүүлийн зарууд":(sub2Cur||subCur||cur)));
+  const ttl=$("ttl");
+  if(ttl)ttl.textContent=inShop?(shopKey?(SH.find(s=>s.key===shopKey)?.name||"Дэлгүүр"):"Дэлгүүрийн бараа"):(svcCur?SVC[svcCur].label:(cur==="Бүгд"?"Сүүлийн зарууд":(sub2Cur||subCur||cur)));
   if($("svcClear")){
     $("svcClear").hidden=!svcCur;
     $("svcClear").textContent=inShop&&shopKey?"← Бүх дэлгүүр":"✕ Бүх зар";
