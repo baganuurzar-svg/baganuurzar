@@ -635,7 +635,8 @@ function renderHeader(active){
     <a class="btn btn-gold" href="post-ad.html">＋ Зар нэмэх</a>
     <button class="menu" onclick="toggleNav()" aria-label="Цэс" aria-expanded="false" aria-controls="navlinks">${MENU_IC}</button>
   </div>
-</div></header>`;
+</div>
+<div class="wrap mctarow"><a class="btn btn-gold mcta" href="post-ad.html"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Зар нэмэх</a></div></header>`;
   updateAccount(); updateFavCount(); updateNotifCount(); updateMsgCount();
 }
 function renderFooter(){
