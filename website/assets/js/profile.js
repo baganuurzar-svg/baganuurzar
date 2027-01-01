@@ -7,6 +7,7 @@ function renderProfile(){
   }
   const mine=ads.filter(a=>a.owner===me);
   const shopItems=myShop?ads.filter(a=>a.owner===me&&normPhone(a.phone)===normPhone(myShop.phone)):[];
+  const shopAct=!!myShop&&myShop.status==="active";
   const via=user.provider==="google"?"Google":user.provider==="facebook"?"Facebook":user.username?"Нэвтрэх нэр, имэйл ба нууц үг":"Имэйл ба нууц үг";
   if(typeof capClear==="function")capClear("profCap");
   box.innerHTML=`<div class="box">
@@ -20,14 +21,14 @@ function renderProfile(){
     <p class="muted" style="margin:0 0 14px">Нэвтрэх төрөл: ${via}${user.email?" · "+esc(user.email):(user.username?" · "+esc(user.username):"")}</p>
     <div class="row" style="flex-wrap:wrap;gap:8px">
       <a class="btn btn-line" href="my-ads.html">Миний зарууд</a>
-      <a class="btn btn-line" href="my-shop.html">🏪 ${myShop?"Миний дэлгүүр":"Дэлгүүр нээх"}</a>
+      <a class="btn btn-line" href="my-shop.html">🏪 ${myShop?(shopAct?"Миний дэлгүүр":"Дэлгүүр · хяналтад"):"Дэлгүүр нээх"}</a>
       <a class="btn btn-line" href="favorites.html">Дуртай зарууд</a>
       <a class="btn btn-line" href="notifications.html">Мэдэгдэл</a>
       <a class="btn btn-line" href="post-ad.html">＋ Зар нэмэх</a>
     </div>
     ${myShop?`<div class="shopmini">
-      <div class="smi"><span class="pvlabel" style="margin:0 0 4px">Миний дэлгүүр</span><b>${esc(myShop.name)}</b><small>${esc(myShop.area||"Багануур")} · ${esc(fmtPhoneRaw(normPhone(myShop.phone)))} · ${shopItems.length} бараа</small></div>
-      <div class="row" style="flex-wrap:wrap;gap:8px"><a class="btn btn-gold" href="post-ad.html?shop=1">＋ Бараа нэмэх</a><a class="btn btn-line" href="my-shop.html">Удирдах</a></div>
+      <div class="smi"><span class="pvlabel" style="margin:0 0 4px">Миний дэлгүүр</span><b>${esc(myShop.name)}</b><small>${esc(myShop.area||"Багануур")} · ${esc(fmtPhoneRaw(normPhone(myShop.phone)))} · ${shopAct?(shopItems.length+" бараа"):(myShop.status==="rejected"?"Татгалзсан — мэдээллээ засаад дахин илгээнэ үү":"Хяналт хүлээж байна")}</small></div>
+      <div class="row" style="flex-wrap:wrap;gap:8px">${shopAct?`<a class="btn btn-gold" href="post-ad.html?shop=1">＋ Бараа нэмэх</a>`:""}<a class="btn ${shopAct?"btn-line":"btn-gold"}" href="my-shop.html">${shopAct?"Удирдах":"Хүсэлт харах"}</a></div>
     </div>`:""}
     <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
     <div class="pvlabel">Мэдээллээ засах</div>

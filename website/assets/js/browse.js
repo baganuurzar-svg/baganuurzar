@@ -4,8 +4,9 @@ function list(){
   const q=($("q")?.value||"").trim().toLowerCase(), area=$("area")?.value||"";
   const pmin=($("pMin")?.value||"").trim(), pmax=($("pMax")?.value||"").trim(), hasMin=pmin!=="", hasMax=pmax!=="", oi=!!$("onlyImg")?.checked;
   const svc=svcCur&&svcCur!=="shop"?SVC[svcCur]:null;
+  const shopKeys=svcCur==="shop"?new Set(shops().map(s=>s.key)):null;
   let L=ads.filter(a=>(sort==="mine"||adLive(a))
-    &&(svcCur==="shop"?(!shopKey||shopKeyOf(a)===shopKey):(svc?(svc.cats?svc.cats.includes(a.cat):(a.cat===svc.cat&&svc.subs.includes(a.sub))):(cur==="Бүгд"||a.cat===cur)))
+    &&(svcCur==="shop"?(shopKey?shopKeyOf(a)===shopKey:shopKeys.has(shopKeyOf(a))):(svc?(svc.cats?svc.cats.includes(a.cat):(a.cat===svc.cat&&svc.subs.includes(a.sub))):(cur==="Бүгд"||a.cat===cur)))
     &&(!subCur||(a.sub||"")===subCur)
     &&(!sub2Cur||(a.sub2||"")===sub2Cur)
     &&(!area||a.area===area)
@@ -46,11 +47,11 @@ async function renderResults(){
     if(inShop){
       const tot=SH.reduce((n,s)=>n+s.items.length,0);
       ss.hidden=false;
-      ss.innerHTML=`<div class="shopstrip-h"><span class="eyebrow">Дэлгүүрүүд</span><span class="shopstrip-r"><span class="muted">${SH.length} дэлгүүр · ${tot} бараа</span><a class="lbtn shopopen" href="my-shop.html">${myShop?"⚙ Миний дэлгүүр":"＋ Дэлгүүр нээх"}</a></span></div>
-      <div class="shoprow">
+      ss.innerHTML=`<div class="shopstrip-h"><span class="eyebrow">Дэлгүүрүүд</span><span class="shopstrip-r"><span class="muted">${SH.length} дэлгүүр · ${tot} бараа</span><a class="lbtn shopopen" href="my-shop.html">${myShop?(myShop.status==="active"?"⚙ Миний дэлгүүр":"⏳ Дэлгүүр хяналтад"):"＋ Дэлгүүр нээх"}</a></span></div>
+      ${SH.length?`<div class="shoprow">
         <button type="button" class="shopc${shopKey?"":" on"}" onclick="pickShop('')" aria-pressed="${!shopKey}"><span class="shopc-ic" aria-hidden="true">🏪</span><span class="shopt"><b>Бүх дэлгүүр</b><small>${tot} бараа</small></span></button>
         ${SH.map(sh=>shopChip(sh,shopKey===sh.key)).join("")}
-      </div>`;
+      </div>`:""}`;
       if(shopKey){
         const row=ss.querySelector(".shoprow"), act=row&&row.querySelector(".shopc.on");
         if(row&&act){const rr=row.getBoundingClientRect(), ar=act.getBoundingClientRect(); row.scrollLeft+=Math.max(0,(ar.left-rr.left)-(rr.width-ar.width)/2);}
@@ -63,7 +64,12 @@ async function renderResults(){
   grid.className="grid";
   const shName=inShop?new Map(SH.map(s=>[s.key,s.name])):null;
   const ownEmpty=inShop&&curSh&&curSh.own&&curSh.items.length===0;
-  const emptyHTML=inShop?(ownEmpty?`Таны дэлгүүрт одоогоор бараа алга.<br><br><a class="btn btn-gold" href="post-ad.html?shop=1">＋ Бараа нэмэх</a>`:"Хайлтад тохирох бараа олдсонгүй. Өөр үгээр хайх эсвэл шүүлтүүрээ өөрчилнө үү."):"Ийм зар одоогоор алга байна. Өөр үгээр хайх эсвэл ангиллаа солино уу.";
+  let emptyHTML;
+  if(inShop){
+    if(!SH.length)emptyHTML=user?(myShop?(myShop.status==="pending"?"Таны дэлгүүр нээх хүсэлт админы хяналтад байна. Батлагдсаны дараа «Дэлгүүр» хэсэгт харагдана.":"Таны дэлгүүр нээх хүсэлт татгалзсан байна. Мэдээллээ засаад дахин илгээнэ үү."):`Одоогоор нээлттэй дэлгүүр алга байна. Хүсэлт илгээх бол:<br><br><a class="btn btn-gold" href="my-shop.html">＋ Дэлгүүр нээх хүсэлт</a>`):"Одоогоор нээлттэй дэлгүүр алга байна.";
+    else if(ownEmpty)emptyHTML=`Таны дэлгүүрт одоогоор бараа алга.<br><br><a class="btn btn-gold" href="post-ad.html?shop=1">＋ Бараа нэмэх</a>`;
+    else emptyHTML="Хайлтад тохирох бараа олдсонгүй. Өөр үгээр хайх эсвэл шүүлтүүрээ өөрчилнө үү.";
+  }else emptyHTML="Ийм зар одоогоор алга байна. Өөр үгээр хайх эсвэл ангиллаа солино уу.";
   $("ttl").textContent=inShop?(shopKey?(SH.find(s=>s.key===shopKey)?.name||"Дэлгүүр"):"Дэлгүүрийн бараа"):(svcCur?SVC[svcCur].label:(cur==="Бүгд"?"Сүүлийн зарууд":(sub2Cur||subCur||cur)));
   if($("svcClear")){
     $("svcClear").hidden=!svcCur;
@@ -78,7 +84,7 @@ async function renderResults(){
     $("shown").textContent=inShop?(total||0)+" бараа":(total||0)+" зар";
   };
   const seq=++rpcSeq;
-  if(SB&&typeof SB.rpc==="function"){
+  if(SB&&typeof SB.rpc==="function"&&!(inShop&&!shopKey)){
     if(!grid.innerHTML.trim())grid.innerHTML='<div class="empty">Ачаалж байна…</div>';
     grid.setAttribute("aria-busy","true");
     let res=null;

@@ -208,7 +208,7 @@ function initPostForm(){
   editId=null;
   $("fH").textContent="Шинэ зар оруулах";
   const sp=new URLSearchParams(location.search);
-  shopFlow=sp.get("shop")==="1"&&!!myShop;
+  shopFlow=sp.get("shop")==="1"&&!!myShop&&myShop.status==="active";
   const gn=$("guestNote");
   if(gn){
     if(!user){

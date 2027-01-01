@@ -43,36 +43,40 @@ let shopLock=false;
 async function saveShop(){
   if(shopLock)return;
   const v=readShopForm(); if(!v)return;
-  const old=myShop, oldPhone=old?normPhone(old.phone):"";
+  const old=myShop, oldPhone=old?normPhone(old.phone):"", wasActive=!!old&&old.status==="active";
   shopLock=true;
   try{
     const {data:row,error}=await SB.from("shops").upsert({owner:me,name:v.name,phone:v.phone,area:v.area,description:v.desc},{onConflict:"owner"}).select().single();
     if(error)throw error;
-    myShop={name:row.name,phone:row.phone,area:row.area,desc:row.description||"",owner:row.owner,created:Date.parse(row.created_at)||Date.now()};
+    myShop=rowToShop(row);
     const phones=[...new Set([oldPhone,v.phone].filter(Boolean))];
     const r=await SB.from("ads").update({phone:v.phone,seller:v.name}).eq("owner",me).in("phone",phones).select();
     if(r.error){
-      toast("Дэлгүүрийн мэдээлэл хадгалагдлаа, харин зарим зарыг шинэчилж чадсангүй");
+      toast("Дэлгүүрийн мэдээлэл хадгалагдаж, хяналтад илгээгдлээ");
     }else{
       (r.data||[]).forEach(x=>{const a=ads.find(y=>y.id===Number(x.id)); if(a)applyRow(a,x)});
-      toast(old?"Дэлгүүрийн мэдээлэл хадгалагдлаа":"Дэлгүүр нээгдлээ");
+      toast(!old?"Дэлгүүр нээх хүсэлт илгээгдлээ — админ баталсны дараа нээгдэнэ":(wasActive?"Мэдээлэл хадгалагдаж, дэлгүүр дахин хяналтад илгээгдлээ":"Хүсэлт хяналтад илгээгдлээ"));
     }
-    notify(old?("«"+v.name+"» дэлгүүрийг шинэчиллээ"):("«"+v.name+"» дэлгүүр нээгдлээ"));
+    notify(!old?("«"+v.name+"» дэлгүүр нээх хүсэлт илгээгдлээ"):(wasActive?("«"+v.name+"» дэлгүүрийн мэдээллийг шинэчилж, дахин хяналтад илгээлээ"):("«"+v.name+"» дэлгүүрийн хүсэлтийг дахин илгээлээ")));
     shopEditOpen=false;
     renderShop();
-  }catch(e){toast(errText(e,"Хадгалахад алдаа гарлаа — дахин оролдоно уу"))}
+  }catch(e){
+    if(e&&e.code==="23505"){const p=$("shPhone");if(p){p.classList.add("bad");p.focus()}toast("Энэ утасны дугаар өөр дэлгүүрт бүртгэгдсэн байна. Өөр дугаар оруулна уу")}
+    else toast(errText(e,"Хадгалахад алдаа гарлаа — дахин оролдоно уу"));
+  }
   finally{shopLock=false}
 }
 function toggleShopEdit(){shopEditOpen=!shopEditOpen;renderShop()}
 async function closeShop(){
   if(!myShop)return;
-  if(!confirm("«"+myShop.name+"» дэлгүүрээ хаах уу? Бараанууд тань ердийн зар хэвээр үлдэнэ."))return;
+  const pend=myShop.status!=="active";
+  if(!confirm(pend?("«"+myShop.name+"» дэлгүүрийн хүсэлтээ цуцлах уу?"):("«"+myShop.name+"» дэлгүүрээ хаах уу? Бараанууд тань ердийн зар хэвээр үлдэнэ.")))return;
   try{
     const {error}=await SB.from("shops").delete().eq("owner",me);
     if(error)throw error;
     myShop=null;
     shopEditOpen=false;
-    toast("Дэлгүүр хаагдлаа");
+    toast(pend?"Хүсэлт цуцлагдлаа":"Дэлгүүр хаагдлаа");
     renderShop();
   }catch(e){toast(errText(e,"Дэлгүүр хаахад алдаа гарлаа — дахин оролдоно уу"))}
 }
@@ -112,17 +116,43 @@ function renderShop(){
     box.innerHTML=`<div class="box">
       <div class="pvlabel">Өөрийн дэлгүүр</div>
       <h2 class="shopttl">Дэлгүүрээ нээж, бараагаа нэг дор байршуулаарай</h2>
-      <p class="muted shopld">Дэлгүүрийн нэр, утсаа бүртгүүлэхэд таны бараанууд «Дэлгүүр» хэсэгт тусдаа дэлгүүр болж харагдана. Дараа нь зурагтай бараагаа нэмэхэд л болно.</p>
+      <p class="muted shopld">Дэлгүүрийн нэр, утсаа бүртгүүлж хүсэлт илгээнэ. Админ баталсны дараа таны бараанууд «Дэлгүүр» хэсэгт тусдаа дэлгүүр болж харагдана. Дараа нь зурагтай бараагаа нэмэхэд л болно.</p>
       <div class="shopfeat">
         <span>${ic("store")} Дэлгүүрийн нэрээр танигдана</span>
         <span>${ic("pin")} Бараанууд нэг дор цугларна</span>
         <span>${ic("check")} Бараа нэмэх, засах, нуух бүрэн боломж</span>
       </div>
       <form id="shopForm" novalidate>${shopFields({name:user.name||"",phone:user.phone||"",area:"Багануур",desc:""})}
-        <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn btn-gold" type="submit">＋ Дэлгүүр нээх</button><a class="btn btn-line" href="profile.html">← Профайл</a></div>
-        <p class="note">Дэлгүүрийн мэдээлэл таны бүртгэлд серверт хадгалагдана. Нэг утсаар оруулсан зарууд нэг дэлгүүр болж нэгдэнэ.</p>
+        <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn btn-gold" type="submit">＋ Дэлгүүр нээх хүсэлт илгээх</button><a class="btn btn-line" href="profile.html">← Профайл</a></div>
+        <p class="note">Дэлгүүр нээх хүсэлт админы хяналтад орж, батлагдсаны дараа л дэлгүүр тань олон нийтэд харагдана. Нэг утсаар оруулсан зарууд нэг дэлгүүр болж нэгдэнэ.</p>
       </form></div>`;
     bindShopForm();
+    return;
+  }
+  if(myShop.status!=="active"){
+    const rej=myShop.status==="rejected";
+    box.innerHTML=`<div class="box shopdash">
+      <div class="shopdhead">
+        <div class="shopdmain">
+          <span class="pvlabel" style="margin-bottom:6px">Миний дэлгүүр</span>
+          <div class="shopdttl"><h2 class="shopttl">${esc(myShop.name)}</h2>${rej?'<span class="badge off">Татгалзсан</span>':'<span class="badge">Хяналт хүлээж байна</span>'}</div>
+          <p class="muted shopld" style="margin:4px 0 0">${ic("pin")} ${esc(myShop.area||"Багануур")} · ${ic("phone")} ${esc(fmtPhoneRaw(normPhone(myShop.phone)))} · ${fmtDate(myShop.created)}-аас хойш</p>
+          ${myShop.desc?`<p class="shopdesc">${esc(myShop.desc)}</p>`:""}
+        </div>
+        <div class="shopdact">
+          <button class="btn btn-gold" type="button" onclick="toggleShopEdit()">${shopEditOpen?"Хаах":(rej?"Мэдээлээ засаад дахин илгээх":"Мэдээлэл засах")}</button>
+          <button class="btn btn-line" type="button" onclick="closeShop()">${rej?"Хүсэлт устгах":"Хүсэлт цуцлах"}</button>
+        </div>
+      </div>
+      <div class="modnote ${rej?"rejected":"pending"}" style="margin:14px 0 0">${rej?("Админ татгалзсан"+(myShop.modNote?": "+esc(myShop.modNote):"")+". Мэдээллээ засаад дахин илгээж болно."):"Таны дэлгүүр нээх хүсэлт админы хяналтад байна. Батлагдсаны дараа дэлгүүр тань «Дэлгүүр» хэсэгт харагдаж, бараа нэмэх боломжтой болно."}</div>
+      ${shopEditOpen?`<hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
+      <div class="pvlabel">${rej?"Дэлгүүрийн мэдээлэл засаж, дахин илгээх":"Дэлгүүрийн мэдээлэл засах"}</div>
+      <form id="shopForm" novalidate>${shopFields(myShop)}
+        <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn btn-gold" type="submit">${rej?"Хадгалах ба дахин илгээх":"Хадгалах"}</button><button class="btn btn-line" type="button" onclick="toggleShopEdit()">Цуцлах</button></div>
+        <p class="note">Хадгалсны дараа хүсэлт дахин админы хяналтад илгээгдэнэ.</p>
+      </form>`:""}
+    </div>`;
+    if(shopEditOpen)bindShopForm();
     return;
   }
   const items=shopItems();
@@ -153,7 +183,7 @@ function renderShop(){
     <div class="pvlabel">Дэлгүүрийн мэдээлэл засах</div>
     <form id="shopForm" novalidate>${shopFields(myShop)}
       <div class="row" style="flex-wrap:wrap;gap:8px"><button class="btn btn-gold" type="submit">Хадгалах</button><button class="btn btn-line" type="button" onclick="toggleShopEdit()">Цуцлах</button><button class="btn btn-line" type="button" style="margin-left:auto" onclick="closeShop()">Дэлгүүр хаах</button></div>
-      <p class="note">Нэр, дугаараа сольвол энэ дэлгүүрийн бүх бараанд шинэ нэр, дугаар автоматаар тусна.</p>
+      <p class="note">Нэр, дугаараа сольвол энэ дэлгүүрийн бүх бараанд шинэ нэр, дугаар автоматаар тусна. Мэдээлэл засахад дэлгүүр дахин админы хяналтад орж, батлагдсаны дараа дахин нээгдэнэ.</p>
     </form>`:""}
   </div>
   <section style="padding-top:20px">

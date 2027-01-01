@@ -48,33 +48,21 @@ async function toggleFav(id){
   }finally{favBusy=false}
 }
 function shops(){
-  const map=new Map();
-  ads.forEach(a=>{
-    if(!adLive(a))return;
-    const k=shopKeyOf(a);
-    let sh=map.get(k);
-    if(!sh){sh={key:k,phone:normPhone(a.phone),seller:"",own:false,items:[]};map.set(k,sh)}
-    if(a.seller&&!sh.seller)sh.seller=a.seller.trim();
-    if(a.owner===me)sh.own=true;
-    sh.items.push(a);
-  });
-  const ownKey=myShopKey();
-  if(myShop&&ownKey){
-    let sh=map.get(ownKey);
-    if(!sh){sh={key:ownKey,phone:normPhone(myShop.phone),seller:"",own:true,items:[]};map.set(ownKey,sh)}
-    sh.own=true;
-  }
-  return [...map.values()].map(sh=>{
-    const items=[...sh.items].sort(NEW_CMP);
-    const isOwn=!!myShop&&sh.key===ownKey;
-    const ownName=sh.own?(user&&user.name?user.name:"Миний дэлгүүр"):"";
-    const name=isOwn?myShop.name:(sh.seller||ownName||"Худалдагч "+fmtPhoneRaw(sh.phone));
-    const areas=[...new Set(sh.items.map(a=>a.area).filter(Boolean))];
+  const out=[];
+  shopRows.forEach(r=>{
+    const p=normPhone(r.phone); if(!p)return;
+    const items=ads.filter(a=>adLive(a)&&normPhone(a.phone)===p).sort(NEW_CMP);
+    const own=!!user&&r.owner===me;
+    if(!items.length&&!own)return;
+    const areas=[...new Set(items.map(a=>a.area).filter(Boolean))];
     const cover=imgCard(((items.find(a=>a.images&&a.images.length)||items[0]||{}).images?.[0]));
-    const latest=items.length?Math.max(...sh.items.map(a=>((a.bumpedAt||a.created)||0))):(isOwn?+(myShop.created||0):0);
-    return {...sh,name,items,latest,area:isOwn&&myShop.area?myShop.area:(areas[0]||""),subs:[...new Set(sh.items.map(a=>a.sub||a.cat).filter(Boolean))],cover};
-  }).sort((a,b)=>Number(b.own)-Number(a.own)||b.items.length-a.items.length||b.latest-a.latest);
+    const latest=items.length?Math.max(...items.map(a=>((a.bumpedAt||a.created)||0))):(r.created||0);
+    out.push({key:"p:"+p,phone:p,shopId:r.id,seller:r.name,name:r.name,own,items,latest,
+      area:r.area||areas[0]||"",subs:[...new Set(items.map(a=>a.sub||a.cat).filter(Boolean))],cover});
+  });
+  return out.sort((a,b)=>Number(b.own)-Number(a.own)||b.items.length-a.items.length||b.latest-a.latest);
 }
+const shopApprovedKey=k=>!!k&&k.charAt(0)==="p"&&shopRows.some(r=>"p:"+normPhone(r.phone)===k);
 function shopChip(sh,on){
   return `<button type="button" class="shopc${on?" on":""}${sh.own?" own":""}" onclick="pickShop('${esc(sh.key)}')" aria-pressed="${on}">
     <img src="${esc(sh.cover)}" alt="" onerror="${IMGERR}" loading="lazy">
@@ -126,7 +114,7 @@ function detailHTML(a){
     ${imgs.length?`<img class="dmain" id="dMain" src="${esc(imgBig(imgs[0]))}" alt="${esc(a.title)}" width="1280" height="420" onerror="${IMGERR}">`:""}
     ${imgs.length>1?`<div class="thumbs">${imgs.map((s,i)=>`<img src="${esc(imgThumb(s))}" data-s="${esc(s)}" class="${i?"":"on"}" onclick="pick(this)" alt="Зураг ${i+1}" width="68" height="52" onerror="${IMGERR}">`).join("")}</div>`:""}
     <div class="price" style="margin-top:12px">${money(a.price)}</div>
-    <div class="dmeta"><span>${ic("pin")} ${esc(a.area)}</span><span>${esc(a.cat)}</span>${a.sub?`<span>${esc(a.sub)}</span>`:""}${a.sub2?`<span>${esc(a.sub2)}</span>`:""}${attrChips(a)}${vip&&live?`<span>${vipTag(a)}${a.vipUntil?" · "+vipLeftTxt(a.vipUntil):""}</span>`:""}<span>${ic("eye")} ${v} удаа үзсэн</span>${a.created?`<span>${ic("clock")} ${when}</span>`:""}${stTag}${mine&&a.expiresAt?`<span${exp?' class="expm"':""}>${ic("clock")} ${exp?"Хугацаа дууссан ("+fmtDate(a.expiresAt)+")":"Хугацаа: "+fmtDate(a.expiresAt)+" хүртэл"}</span>`:""}${a.seller?`<span>${ic("store")} <a href="search.html?svc=shop&shop=${encodeURIComponent(shopKeyOf(a))}" title="Дэлгүүрийн барааг үзэх">${esc(a.seller)}</a></span>`:""}</div>
+    <div class="dmeta"><span>${ic("pin")} ${esc(a.area)}</span><span>${esc(a.cat)}</span>${a.sub?`<span>${esc(a.sub)}</span>`:""}${a.sub2?`<span>${esc(a.sub2)}</span>`:""}${attrChips(a)}${vip&&live?`<span>${vipTag(a)}${a.vipUntil?" · "+vipLeftTxt(a.vipUntil):""}</span>`:""}<span>${ic("eye")} ${v} удаа үзсэн</span>${a.created?`<span>${ic("clock")} ${when}</span>`:""}${stTag}${mine&&a.expiresAt?`<span${exp?' class="expm"':""}>${ic("clock")} ${exp?"Хугацаа дууссан ("+fmtDate(a.expiresAt)+")":"Хугацаа: "+fmtDate(a.expiresAt)+" хүртэл"}</span>`:""}${a.seller?`<span>${ic("store")} ${shopApprovedKey(shopKeyOf(a))?`<a href="search.html?svc=shop&shop=${encodeURIComponent(shopKeyOf(a))}" title="Дэлгүүрийн барааг үзэх">${esc(a.seller)}</a>`:esc(a.seller)}</span>`:""}</div>
     <p class="ddesc">${esc(a.desc||"Дэлгэрэнгүй мэдээлэл оруулаагүй байна.")}</p>
     <div class="acts">${act.join("")}</div>
     ${sim.length?`<div class="simwrap"><div class="pvlabel" style="margin-top:18px">Төстэй зарууд</div><div class="simlist">${sim.map(x=>`<button class="sim" type="button" onclick="openDetail(${x.id})"><img src="${esc(imgThumb(x.images?.[0]))}" alt="" width="86" height="64" onerror="${IMGERR}"><span class="simt"><b>${esc(x.title)}</b><span class="price">${money(x.price)}</span><small>${ic("pin")} ${esc(x.area)}</small></span></button>`).join("")}</div></div>`:""}`;

@@ -5,8 +5,8 @@
 const ADX={
   view:"dash", ready:false, busy:false,
   stats:null, settings:{moderation:"on",demo_payments:"off"},
-  users:[], txs:[], wallets:[], reports:[], logs:[], cats:[], areas:[], plans:[],
-  modal:null, dashMetric:"ads", modTab:"pending",
+  users:[], txs:[], wallets:[], reports:[], logs:[], cats:[], areas:[], plans:[], shops:[],
+  modal:null, dashMetric:"ads", modTab:"pending", shopTab:"pending",
   adsQ:"", adsStatus:"all", adsCat:"", adsSort:"new", adsPage:1, adsPer:12, adsOwner:null,
   usersQ:"", usersFilter:"all",
   logQ:"", logAct:"", logPage:1,
@@ -20,6 +20,7 @@ const ADX_VIEWS={
   mod:{t:"Зар хяналт",s:"Шинэ зарыг батлах, засвар шаардах, татгалзах"},
   ads:{t:"Зарууд",s:"Бүх зарын удирдлага, хайлт шүүлт"},
   users:{t:"Хэрэглэгчид",s:"Бүртгэл, эрх, блоклолт"},
+  shops:{t:"Дэлгүүр",s:"Дэлгүүр нээх хүсэлтийг батлах, татгалзах"},
   reports:{t:"Гомдол",s:"Хэрэглэгчдийн мэдээлсэн зарууд"},
   cats:{t:"Ангилал",s:"Ангилал, дэд ангиллын бүтэц"},
   areas:{t:"Байршил",s:"Хороо, байршлын жагсаалт"},
@@ -34,6 +35,7 @@ const ADX_NAV=[
   {v:"mod",t:"Зар хяналт",i:"shield",badge:"ncMod"},
   {v:"ads",t:"Зарууд",i:"list"},
   {v:"users",t:"Хэрэглэгчид",i:"users"},
+  {v:"shops",t:"Дэлгүүр",i:"store",badge:"ncShops"},
   {v:"reports",t:"Гомдол",i:"flag",badge:"ncReports"},
   {sec:"Контент ба санхүү"},
   {v:"cats",t:"Ангилал",i:"tag"},
@@ -49,6 +51,7 @@ const ADX_ACTS={
   ad_hide:["Зар нуусан","off"], ad_show:["Зар нийтлэгдсэн","ok"], ad_update:["Зар зассан","info"], ad_delete:["Зар устгасан","bad"], ad_add:["Админ зар нэмсэн","info"],
   ad_vip:["VIP олгосон","warn"], ad_banner_add:["Баннерт нэмсэн","warn"], ad_banner_remove:["Баннераас хасан","off"], ad_promo_clear:["Промо цуцалсан","off"],
   user_block:["Хэрэглэгч блоклосон","bad"], user_unblock:["Блокоос гаргасан","ok"], user_role:["Эрх өөрчилсөн","warn"],
+  shop_approve:["Дэлгүүр батлагдсан","ok"], shop_reject:["Дэлгүүр татгалзсан","bad"],
   area_add:["Байршил нэмсэн","info"], area_rename:["Байршил нэр сольсон","info"], area_enable:["Байршил идэвхжүүлсэн","ok"], area_disable:["Байршил идэвхгүй болгосон","off"], area_delete:["Байршил устгасан","bad"], area_move:["Байршил зөөсөн","info"],
   cat_add:["Ангилал нэмсэн","info"], cat_update:["Ангилал зассан","info"], cat_delete:["Ангилал устгасан","bad"], cat_move:["Ангилал зөөсөн","info"],
   vip_plan:["VIP багц хадгалсан","warn"], topup_confirm:["Цэнэглэлт баталгаажсан","ok"], topup_cancel:["Цэнэглэлт цуцлагдсан","off"],
@@ -92,7 +95,8 @@ const AXI={
  coins:'<ellipse cx="12" cy="6.5" rx="7" ry="3"/><path d="M5 6.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/><path d="M5 11.5v5c0 1.7 3.1 3 7 3s7-1.3 7-3v-5"/>',
  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5.2l3.2 2"/>',
  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
- star:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>'
+ star:'<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/>',
+ store:'<path d="M4 9.5L5.6 4h12.8L20 9.5"/><path d="M4 9.5a2.7 2.7 0 0 0 5.4 0 2.7 2.7 0 0 0 5.3 0 2.7 2.7 0 0 0 5.3 0"/><path d="M5.5 12.2V20h13v-7.8"/><path d="M10 20v-4.6h4V20"/>'
 };
 function axIcon(n,cls){return '<svg class="axic'+(cls?" "+cls:"")+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(AXI[n]||"")+'</svg>';}
 const CAT_EMOJI=["📦","🏠","🚗","👕","💻","🛋️","🧸","💊","🐕","💼","🛠️","⚽","🎁","📱","🎮","🚲","🍔","🏗️","🚚","📚","🎵","🌱","✂️","🧹","🔧","🚕","🛒","🏪","🐾","🎓"];
@@ -159,9 +163,9 @@ function payBadge(st){
 }
 function entityTxt(l){
   const e=l.entity||"";
-  const map={ad:"Зар",user:"Хэрэглэгч",area:"Байршил",category:"Ангилал",cat:"Ангилал",vip_plan:"VIP багц",payment:"Төлбөр",setting:"Тохиргоо",report:"Гомдол"};
+  const map={ad:"Зар",user:"Хэрэглэгч",area:"Байршил",category:"Ангилал",cat:"Ангилал",vip_plan:"VIP багц",payment:"Төлбөр",setting:"Тохиргоо",report:"Гомдол",shop:"Дэлгүүр"};
   const base=map[e]||e||"Систем";
-  return e==="ad"&&l.entity_id?(base+" #"+l.entity_id):base;
+  return (e==="ad"||e==="shop")&&l.entity_id?(base+" #"+l.entity_id):base;
 }
 function pager(total,page,pages,per,fn){
   const from=total?((page-1)*per+1):0, to=Math.min(total,page*per);
@@ -279,9 +283,10 @@ ADX.load=async function(silent){
     one(()=>q(SB.from("categories").select("cat,icon,subs,sort,active").order("sort",{ascending:true}).order("cat",{ascending:true}))),
     one(()=>q(SB.from("areas").select("id,name,sort,active").order("sort",{ascending:true}).order("id",{ascending:true}))),
     one(()=>q(SB.from("vip_plans").select("id,days,price,label,tag,sort").order("sort",{ascending:true}))),
-    one(()=>q(SB.rpc("admin_get_settings",{})))
+    one(()=>q(SB.rpc("admin_get_settings",{}))),
+    one(()=>q(SB.from("shops").select("*").order("created_at",{ascending:false}).limit(1000)))
   ]);
-  const [adsR,statsR,usersR,txsR,walR,repR,logR,catR,areaR,planR,setR]=R;
+  const [adsR,statsR,usersR,txsR,walR,repR,logR,catR,areaR,planR,setR,shopR]=R;
   if(!statsR.ok&&/Зөвхөн админ|permission|row-level/i.test(String(statsR.err&&statsR.err.message||""))){renderGate();return false}
   if(adsR.ok&&Array.isArray(adsR.data))ads=adsR.data.map(rowToAd);
   ADX.stats=(statsR.ok&&statsR.data&&typeof statsR.data==="object")?statsR.data:null;
@@ -293,6 +298,7 @@ ADX.load=async function(silent){
   ADX.cats=(catR.ok&&Array.isArray(catR.data))?catR.data:[];
   ADX.areas=(areaR.ok&&Array.isArray(areaR.data))?areaR.data:[];
   ADX.plans=(planR.ok&&Array.isArray(planR.data))?planR.data:[];
+  ADX.shops=(shopR.ok&&Array.isArray(shopR.data))?shopR.data:[];
   if(setR.ok&&setR.data&&typeof setR.data==="object"){
     ADX.settings.moderation=setR.data.moderation==="off"?"off":"on";
     ADX.settings.demo_payments=setR.data.demo_payments==="on"?"on":"off";
@@ -385,6 +391,7 @@ function updateChrome(){
   });
   const setN=(id,n,hot)=>{const el=$(id);if(!el)return;el.hidden=!(n>0);el.textContent=n>99?"99+":String(n);el.classList.toggle("hot",!!hot)};
   setN("ncMod",ads.filter(a=>adStatus(a)==="pending").length,true);
+  setN("ncShops",ADX.shops.filter(s=>s.status==="pending").length,true);
   setN("ncReports",ADX.reports.length,true);
   setN("ncPay",ADX.txs.filter(t=>t.type==="topup"&&t.status==="pending").length,true);
   const sys=$("adxSys");
@@ -402,7 +409,7 @@ ADX.nav=function(v){
 ADX.renderView=function(){
   const b=$("adxBody"); if(!b)return;
   if(!ADX.ready){b.innerHTML='<div class="adx-loading"><span class="adx-spin"></span>Ачаалж байна…</div>';return}
-  const map={dash:dashView,mod:modView,ads:adsView,users:usersView,reports:reportsView,cats:catsView,areas:areasView,promo:promoView,pay:payView,logs:logsView,set:settingsView};
+  const map={dash:dashView,mod:modView,ads:adsView,users:usersView,shops:shopsView,reports:reportsView,cats:catsView,areas:areasView,promo:promoView,pay:payView,logs:logsView,set:settingsView};
   let html="";
   try{html=(map[ADX.view]||dashView)()}
   catch(e){console.error("admin view:",e);html='<div class="adx-empty">'+axIcon("alert")+'<b>Хэсгийг харуулахад алдаа гарлаа</b><p>'+esc(String((e&&e.message)||e))+'</p></div>'}
@@ -464,6 +471,9 @@ function renderModal(){
   }else if(m.type==="note"){
     const a=adById(m.id); if(!a){ADX.setModal(null);return}
     t=m.action==="reject"?"Зар татгалзах":"Засвар шаардах"; html=noteModalHTML(a,m.action);
+  }else if(m.type==="shopNote"){
+    const s=ADX.shops.find(x=>Number(x.id)===Number(m.id)); if(!s){ADX.setModal(null);return}
+    t=s.status==="active"?"Дэлгүүр хаах":"Дэлгүүр татгалзах"; html=shopNoteModalHTML(s);
   }else if(m.type==="catNew"){
     t="Шинэ ангилал"; html=catNewHTML();
   }else if(m.type==="cat"){
@@ -588,6 +598,39 @@ function modCard(a,tab){
         '<button type="button" class="adx-b" onclick="ADX.openAdEdit('+a.id+')">'+axIcon("edit")+' Засах</button>'+
         '<button type="button" class="adx-b" onclick="ADX.openAd('+a.id+')">'+axIcon("eye")+' Дэлгэрэнгүй</button>'+
         '<button type="button" class="adx-b ghost bad" onclick="ADX.deleteAd('+a.id+')">'+axIcon("trash")+' Устгах</button>'+
+      '</div>'+
+    '</div>'+
+  '</article>';
+}
+
+function shopsView(){
+  const c=k=>ADX.shops.filter(s=>s.status===k).length;
+  const tabs=[["pending","Хүлээж буй",c("pending")],["active","Идэвхтэй",c("active")],["rejected","Татгалзсан",c("rejected")]];
+  const tab=ADX.shopTab;
+  const ts=x=>Date.parse(x||"")||0;
+  const L=ADX.shops.filter(s=>s.status===tab).sort((a,b)=>tab==="pending"?(ts(a.created_at)-ts(b.created_at)):(ts(b.moderated_at||b.created_at)-ts(a.moderated_at||a.created_at)));
+  return '<div class="adx-tabs" role="tablist">'+tabs.map(t=>'<button type="button" class="adx-tab'+(tab===t[0]?" on":"")+'" onclick="ADX.setShopTab(\''+t[0]+'\')">'+t[1]+'<span>'+t[2]+'</span></button>').join("")+'</div>'+
+  (L.length?'<div class="adx-modlist">'+L.map(shopCard).join("")+'</div>':'<div class="adx-empty">'+axIcon("store")+'<b>'+(tab==="pending"?"Хүлээж буй дэлгүүрийн хүсэлт алга":(tab==="active"?"Идэвхтэй дэлгүүр алга":"Татгалзсан дэлгүүр алга"))+'</b><p>'+(tab==="pending"?"Хэрэглэгч дэлгүүр нээх хүсэлт илгээхэд энд харагдана.":"Энэ төлөвт дэлгүүр байхгүй байна.")+'</p></div>');
+}
+function shopCard(s){
+  const owner=userById(s.owner);
+  const ph=normPhone(s.phone);
+  const items=ads.filter(a=>a.phone&&normPhone(a.phone)===ph&&a.owner===s.owner);
+  const live=items.filter(a=>adLive(a)).length;
+  const st=s.status==="active"?'<span class="axb ok">Идэвхтэй</span>':(s.status==="rejected"?'<span class="axb bad">Татгалзсан</span>':'<span class="axb wait">Хяналт хүлээж байна</span>');
+  return '<article class="adx-modcard">'+
+    '<div class="adx-modmedia adx-shopmed">'+axIcon("store")+'</div>'+
+    '<div class="adx-modmain">'+
+      '<div class="adx-modtop"><h3>'+esc(s.name)+'</h3>'+st+'</div>'+
+      '<div class="adx-modmeta"><span>#'+s.id+'</span><span>'+esc(fmtPhoneRaw(ph)||s.phone||"")+'</span><span>'+axIcon("pin")+esc(s.area||"Багануур")+'</span><span>'+axIcon("user")+esc(ownerName(s.owner))+'</span><span>'+axIcon("list")+live+' / '+items.length+' бараа</span><span>'+axIcon("clock")+esc(fmtTime(Date.parse(s.created_at)||0))+'</span>'+(owner&&realEmail(owner.email)?'<span>'+esc(realEmail(owner.email))+'</span>':"")+'</div>'+
+      (s.description?'<p class="adx-moddesc">'+esc(s.description)+'</p>':"")+
+      (s.moderation_note?'<div class="adx-modnote"><b>Татгалзсан шалтгаан:</b> '+esc(s.moderation_note)+'</div>':"")+
+      '<div class="adx-modact">'+
+        (s.status!=="active"?'<button type="button" class="adx-b ok" onclick="ADX.shopModerate('+s.id+',\'approve\')">'+axIcon("check")+' Батлах</button>':"")+
+        (s.status==="pending"?'<button type="button" class="adx-b bad" onclick="ADX.shopModerate('+s.id+',\'reject\')">'+axIcon("xcirc")+' Татгалзах</button>':"")+
+        (s.status==="active"?'<button type="button" class="adx-b ghost bad" onclick="ADX.shopModerate('+s.id+',\'reject\')">'+axIcon("ban")+' Хаах</button>':"")+
+        (s.status==="active"?'<a class="adx-b" href="search.html?svc=shop&shop='+encodeURIComponent("p:"+ph)+'" target="_blank" rel="noopener">'+axIcon("eye")+' Дэлгүүр харах</a>':"")+
+        (owner?'<button type="button" class="adx-b" onclick="ADX.openUser(\''+esc(s.owner)+'\')">'+axIcon("user")+' Эзэн</button>':"")+
       '</div>'+
     '</div>'+
   '</article>';
@@ -1145,6 +1188,17 @@ function noteModalHTML(a,action){
     '</div>'+
     '<div class="adx-mact"><button type="button" class="adx-b" onclick="ADX.noteCancel()">Цуцлах</button><button type="button" class="adx-b '+(action==="reject"?"bad":"warn")+'" onclick="ADX.submitNote()">'+(action==="reject"?axIcon("xcirc")+" Татгалзах":axIcon("edit")+" Засвар шаардах")+'</button></div>';
 }
+function shopNoteModalHTML(s){
+  const closing=s.status==="active";
+  const presets=["Дэлгүүрийн нэр, утас буруу","Хуурамч дэлгүүр байна","Хууль бус бараа зарж байна","Тайлбар, мэдээлэл хангалтгүй","Үйлчилгээний нөхцөл зөрчсөн"];
+  return '<div class="adx-notead"><span class="adx-av">'+axIcon("store")+'</span><div style="min-width:0"><b>'+esc(s.name)+'</b><small>#'+s.id+' · '+esc(fmtPhoneRaw(normPhone(s.phone)))+' · '+esc(s.area||"Багануур")+'</small></div></div>'+
+    '<p class="adx-mnote">'+(closing?"Дэлгүүр хаагдаж «Дэлгүүр» хэсгээс нуугдана. Шалтгаан заавал бичих бөгөөд эзэнд мэдэгдэл хэлбэрээр харагдана.":"Татгалзсан шалтгаан заавал бичих ёстой бөгөөд эзэн мэдээллээ засаад дахин хяналтад илгээх боломжтой.")+'</p>'+
+    '<div class="f"><label for="shopNoteText">'+(closing?"Хаах шалтгаан *":"Татгалзах шалтгаан *")+'</label>'+
+      '<div class="adx-presets">'+presets.map(p=>'<button type="button" class="adx-chip" data-p="'+esc(p)+'" onclick="ADX.pickPreset(this,\'shopNoteText\')">'+esc(p)+'</button>').join("")+'</div>'+
+      '<textarea id="shopNoteText" maxlength="300" rows="3" placeholder="Тодорхой бичнэ үү (300 тэмдэгт хүртэл)" data-focus oninput="this.classList.remove(\'bad\')"></textarea>'+
+    '</div>'+
+    '<div class="adx-mact"><button type="button" class="adx-b" onclick="ADX.shopNoteCancel()">Цуцлах</button><button type="button" class="adx-b bad" onclick="ADX.submitShopNote()">'+(closing?axIcon("ban")+" Хаах":axIcon("xcirc")+" Татгалзах")+'</button></div>';
+}
 function catNewHTML(){
   return '<div class="f"><label for="catNewName">Ангиллын нэр *</label><input id="catNewName" maxlength="40" placeholder="Жишээ: Цахилгаан бараа" autocomplete="off" data-focus oninput="this.classList.remove(\'bad\')"></div>'+
     '<div class="f"><label for="catNewIcon">Дүрс (emoji)</label><input id="catNewIcon" maxlength="8" value="📦"><div class="adx-sug">'+CAT_EMOJI.map(e=>'<button type="button" onclick="ADX.newCatIcon(this.textContent)">'+e+'</button>').join("")+'</div></div>'+
@@ -1193,6 +1247,24 @@ function planHTML(){
    ===================================================================== */
 ADX.dashMetricSet=function(m){ADX.dashMetric=m;ADX.renderView()};
 ADX.setModTab=function(t){ADX.modTab=t;ADX.renderView()};
+ADX.setShopTab=function(t){ADX.shopTab=t;ADX.renderView()};
+ADX.shopModerate=function(id,action){
+  const s=ADX.shops.find(x=>Number(x.id)===Number(id)); if(!s)return;
+  if(action==="approve"){
+    run(()=>rpc("admin_moderate_shop",{p_shop:s.id,p_action:"approve",p_note:""}),"Дэлгүүр батлагдаж нээгдлээ — эзэнд мэдэгдэл очлоо");
+  }else{
+    ADX.setModal({type:"shopNote",id:s.id});
+  }
+};
+ADX.shopNoteCancel=function(){ADX.setModal(null)};
+ADX.submitShopNote=function(){
+  const m=ADX.modal; if(!m||m.type!=="shopNote"||ADX.busy)return;
+  const ta=$("shopNoteText"); const note=(ta?ta.value:"").trim();
+  if(!note){toast("Татгалзах шалтгаанаа бичнэ үү");if(ta){ta.classList.add("bad");ta.focus()}return}
+  const s=ADX.shops.find(x=>Number(x.id)===Number(m.id));
+  const closing=!!s&&s.status==="active";
+  run(()=>rpc("admin_moderate_shop",{p_shop:m.id,p_action:"reject",p_note:note}),closing?"Дэлгүүр хаагдлаа — эзэнд мэдэгдэл очлоо":"Дэлгүүр татгалзлаа — эзэнд мэдэгдэл очлоо",{modal:null});
+};
 ADX.goAds=function(st){ADX.adsStatus=st||"all";ADX.adsCat="";ADX.adsQ="";ADX.adsOwner=null;ADX.adsSort="new";ADX.adsPage=1;ADX.nav("ads")};
 ADX.goPay=function(f){ADX.txFilter=f||"all";ADX.txPage=1;ADX.nav("pay")};
 

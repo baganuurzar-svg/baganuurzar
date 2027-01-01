@@ -316,7 +316,7 @@ async function idbDel(k){
   }catch(e){return false}
 }
 /* ---------- Өгөгдлийн төлөв (Supabase серверээс ачаална; supabase.js-г үз) ---------- */
-let ads=[], favs=new Set(), reports={}, notifs=[], myShop=null, walletState={balance:0,txs:[]}, msgUnread=0;
+let ads=[], shopRows=[], favs=new Set(), reports={}, notifs=[], myShop=null, walletState={balance:0,txs:[]}, msgUnread=0;
 let user=null, me="__anon__";
 const BUMP_MS=86400000;
 const PAGE=24;
@@ -334,6 +334,11 @@ function rowToAd(r){
     expiresAt:r.expires_at?Date.parse(r.expires_at):0};
 }
 function applyRow(a,r){const n=rowToAd(r);Object.keys(a).forEach(k=>{delete a[k]});Object.assign(a,n);return a}
+function rowToShop(r){
+  return r?{id:Number(r.id)||0,owner:r.owner||null,name:r.name||"",phone:r.phone||"",area:r.area||"Багануур",desc:r.description||"",
+    status:r.status==="active"||r.status==="rejected"?r.status:"pending",modNote:r.moderation_note||"",
+    moderatedAt:r.moderated_at?Date.parse(r.moderated_at):null,created:r.created_at?Date.parse(r.created_at):Date.now()}:null;
+}
 function rowToTx(t){return {id:t.id,userId:t.user_id||null,ts:t.created_at?Date.parse(t.created_at):Date.now(),type:t.type,status:t.status,amount:Number(t.amount)||0,
   method:t.method||"",title:t.title||"",adId:t.ad_id!=null?Number(t.ad_id):null,planId:t.plan_id||null,days:t.days!=null?Number(t.days):null,
   createdAt:t.created_at?Date.parse(t.created_at):null,closedAt:t.closed_at?Date.parse(t.closed_at):null}}
@@ -413,6 +418,15 @@ async function loadAds(){
   }catch(e){console.error("loadAds:",e);toast("Зар ачаалахад алдаа гарлаа. Хуудсыг дахин ачаална уу");}
   updateFavCount();
 }
+async function loadShops(){
+  shopRows=[];
+  if(!SB)return;
+  try{
+    const {data,error}=await SB.from("shops").select("*").order("created_at",{ascending:false}).limit(500);
+    if(error)throw error;
+    shopRows=(data||[]).map(rowToShop).filter(s=>s&&s.id&&s.owner&&s.status==="active");
+  }catch(e){console.error("loadShops:",e)}
+}
 async function loadUserData(){
   favs=new Set(); reports={}; notifs=[]; myShop=null; walletState={balance:0,txs:[]}; msgUnread=0;
   if(!user||!SB){updateFavCount();updateNotifCount();updateMsgCount();return}
@@ -428,7 +442,7 @@ async function loadUserData(){
     ]);
     (f.data||[]).forEach(x=>favs.add(Number(x.ad_id)));
     (r.data||[]).forEach(x=>{reports[Number(x.ad_id)]=Date.parse(x.created_at)||Date.now()});
-    if(s.data)myShop={name:s.data.name,phone:s.data.phone,area:s.data.area,desc:s.data.description||"",owner:s.data.owner,created:Date.parse(s.data.created_at)||Date.now()};
+    if(s.data)myShop=rowToShop(s.data);
     walletState={balance:Number(w.data&&w.data.balance||0),txs:(t.data||[]).map(rowToTx)};
     notifs=(n.data||[]).map(rowToNotif);
     msgUnread=Number(mc&&mc.data)||0;
@@ -777,7 +791,7 @@ async function boot(active){
   setTheme(savedTheme||"light");
   if(await applyAuthHash())return;
   await loadSession();
-  await Promise.all([loadAds(), loadUserData(), loadCategories(), loadAreas(), loadVipPlans()]);
+  await Promise.all([loadAds(), loadShops(), loadUserData(), loadCategories(), loadAreas(), loadVipPlans()]);
   await initDraft();
   updateAccount(); updateFavCount(); updateNotifCount(); updateMsgCount();
   let fl=null;

@@ -255,6 +255,8 @@ html[data-theme="light"] .axb.gold{color:#8a5a00;background:rgba(230,149,0,.1);b
 .adx-modcard{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;padding:14px;border:1px solid var(--card-line);border-radius:16px;background:linear-gradient(180deg,var(--card-a),var(--card-b));box-shadow:var(--adx-sh)}
 .adx-modmedia{width:100%;height:128px;border-radius:12px;overflow:hidden;background:var(--img-bg)}
 .adx-modmedia img{width:100%;height:100%;object-fit:cover}
+.adx-shopmed{display:flex;align-items:center;justify-content:center;color:var(--ember-text);background:var(--ember-bg);border:1px solid var(--line2)}.adx-shopmed .axic{width:46px;height:46px}
+.adx-notead .adx-av .axic{width:17px;height:17px}
 .adx-modmain{min-width:0;display:flex;flex-direction:column;gap:7px}
 .adx-modtop{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
 .adx-modtop h3{margin:0;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
