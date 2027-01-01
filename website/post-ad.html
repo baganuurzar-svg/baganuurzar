@@ -24,7 +24,7 @@
 <meta name="twitter:image" content="https://baganuurzar.ub.mn/assets/images/og-image.jpg">
 <title>Зар нэмэх — БАГАНУУРЫН ЗАР</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='s' cx='36%25' cy='28%25' r='82%25'%3E%3Cstop offset='0' stop-color='%23eaf6ff'/%3E%3Cstop offset='.4' stop-color='%238fc9ff'/%3E%3Cstop offset='.75' stop-color='%233b8bff'/%3E%3Cstop offset='1' stop-color='%231558cc'/%3E%3C/radialGradient%3E%3C/defs%3E%3Cpath d='M14 2H50L62 14V50L50 62H14L2 50V14Z' fill='%230c1e39' stroke='%235fa4ff' stroke-width='3'/%3E%3Ccircle cx='32' cy='30' r='22' fill='url(%23s)'/%3E%3Cpath d='M6 46L20 44L32 46L44 43L58 45V52L50 62H14L2 52Z' fill='%230c1e39'/%3E%3Ctext x='32' y='40' font-size='30' font-weight='900' text-anchor='middle' fill='%23ffffff' font-family='Arial,sans-serif'%3E%D0%91%3C/text%3E%3Cpath d='M46 6l4 4-4 4-4-4z' fill='%23ffd84d'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/css/style.css?v=41">
+<link rel="stylesheet" href="assets/css/style.css?v=42">
 </head>
 <body data-page="post" data-form="new">
 <div id="siteHeader"></div>
@@ -35,8 +35,6 @@
 </section>
 <div class="formwrap">
 <div class="modal" id="formWrap">
-  <div class="steps" aria-hidden="true"><i id="s1" class="on"></i><i id="s2"></i><i id="s3"></i></div>
-  <div class="steprow"><span id="stepTxt" aria-live="polite">1/3 · Үндсэн мэдээлэл</span><span id="draftNote" hidden title="Ноорог 7 хоног хадгалагдана"><span id="draftMsg">Ноорог 7 хоног хүртэл хадгалагдана</span> · <button type="button" class="lbtn" onclick="clearDraftForm()">Нооргийг устгах</button></span></div>
   <form id="adForm" novalidate>
     <div class="hp" aria-hidden="true"><label for="fSite">Вэбсайт (хоосон орхино уу)</label><input id="fSite" type="text" tabindex="-1" autocomplete="off"></div>
     <div class="panel on" id="p1">
@@ -50,24 +48,19 @@
         <div class="f"><label for="fS2">Дэд төрөл</label><select id="fS2" disabled></select></div>
       </div>
       <div class="f full" id="attrWrap" hidden><div class="grid2" id="fAttrs"></div></div>
-      <div class="f"><label for="fP">Үнэ (₮) *</label><input id="fP" type="number" min="0" step="1" required placeholder="Жишээ: 50000" inputmode="numeric"><label class="chk"><input type="checkbox" id="fNeg" onchange="syncNeg()"><span>Үнэ тохиролцоно</span></label></div>
+      <div class="f"><label for="fP">Үнэ (₮)</label><input id="fP" type="number" min="0" step="1" placeholder="Тохиролцоно" inputmode="numeric"><small class="hint">Хоосон орхивол «Үнэ тохиролцоно» гэж харагдана</small></div>
       <div class="f"><label for="fA">Байршил *</label><select id="fA" required></select></div>
       <div class="f"><label for="fPh">Утасны дугаар *</label><input id="fPh" type="tel" required pattern="[0-9]{8,12}" inputmode="numeric" maxlength="20"><small class="hint">8 оронтой. Зай, +976 байсан ч зүгээр.</small></div>
-      <div class="f full"><div class="vipnote">⭐ <span data-wallet-only><b>VIP зар</b> нь төлбөртэй үйлчилгээ. Үнэгүй нийтлэгдсэний дараа «Миний зарууд» эсвэл <a href="wallet.html#vipBuySec">Хэтэвч</a> хэсгээс зараа сонгож онцолно.</span><span data-wallet-off><b>VIP зар</b> (төлбөртэй онцлох) удахгүй нээгдэнэ.</span></div></div>
       <div class="f full"><label for="fD">Дэлгэрэнгүй тайлбар <span class="muted" id="fDCount">0 / 500</span></label><textarea id="fD" maxlength="500"></textarea></div>
+      <div class="f full"><div class="flabel">Зураг</div>
+        <label class="drop" id="dropZone" tabindex="0" role="button"><strong>Зураг нэмэх</strong><br>Дарж сонгох эсвэл чирж тавих · 8 хүртэл · JPG, PNG, WebP<input id="fFile" type="file" accept="image/*" multiple onchange="loadImgs(this)"></label>
+        <div class="camrow"><button type="button" class="btn btn-line" onclick="document.getElementById('fCam').click()">📷 Зураг авах</button><input id="fCam" type="file" accept="image/*" capture="environment" hidden onchange="loadImgs(this)"></div>
+        <div class="previews" id="prev"></div>
+        <div class="muted" id="imgProg" role="status" aria-live="polite" style="margin:-4px 0 10px"></div>
+      </div>
     </div>
-    <button type="button" class="btn btn-gold btn-block" onclick="next()">Дараах алхам: зураг →</button></div>
-    <div class="panel" id="p2">
-      <label class="drop" id="dropZone" tabindex="0" role="button"><strong>Зураг нэмэх</strong><br>Дарж сонгох эсвэл чирж тавих · 8 хүртэл · JPG, PNG, WebP<input id="fFile" type="file" accept="image/*" multiple onchange="loadImgs(this)"></label>
-      <div class="previews" id="prev"></div>
-      <div class="muted" id="imgProg" role="status" aria-live="polite" style="margin:-4px 0 10px"></div>
-      <div class="row"><button type="button" class="btn btn-line" onclick="step(1)">← Буцах</button><button type="button" class="btn btn-gold" id="toPvBtn" onclick="toPreview()">Урьдчилан харах →</button></div>
-    </div>
-    <div class="panel" id="p3">
-      <p class="hint" style="margin:0 0 12px">Зар нийтлэгдэхэд ийм харагдана. Буруу зүйл байвал «Буцах» дарж засаарай.</p>
-      <div id="pvBox"></div>
-      <p class="polnote">«Нийтлэх» товчийг дарснаар та <a href="terms.html" target="_blank" rel="noopener">«Үйлчилгээний нөхцөл ба зар нийтлэх журам»</a>-ыг хүлээн зөвшөөрч байна.</p>
-      <div class="row" style="margin-top:14px"><button type="button" class="btn btn-line" onclick="step(2)">← Буцах</button><button class="btn btn-gold" id="publishBtn" type="submit">Нийтлэх</button></div>
+    <p class="polnote">«Нийтлэх» товчийг дарснаар та <a href="terms.html" target="_blank" rel="noopener">«Үйлчилгээний нөхцөл ба зар нийтлэх журам»</a>-ыг хүлээн зөвшөөрч байна.</p>
+    <button class="btn btn-gold btn-block" id="publishBtn" type="submit" style="margin-top:12px">Нийтлэх</button>
     </div>
   </form>
 </div>
@@ -75,11 +68,11 @@
 </div>
 <div id="siteFooter"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="assets/js/vendor/supabase.min.js?v=41"></script>
-<script src="assets/js/config.js?v=41"></script>
-<script src="assets/js/supabase.js?v=41"></script>
-<script src="assets/js/core.js?v=41"></script>
-<script src="assets/js/ui.js?v=41"></script>
-<script src="assets/js/ad-form.js?v=41"></script>
+<script src="assets/js/vendor/supabase.min.js?v=42"></script>
+<script src="assets/js/config.js?v=42"></script>
+<script src="assets/js/supabase.js?v=42"></script>
+<script src="assets/js/core.js?v=42"></script>
+<script src="assets/js/ui.js?v=42"></script>
+<script src="assets/js/ad-form.js?v=42"></script>
 </body>
 </html>

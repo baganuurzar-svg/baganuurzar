@@ -23,14 +23,15 @@ function sellerFor(phone){
   if(editId!==null){const t=ads.find(x=>x.id===editId);if(t&&t.seller&&normPhone(phone)===normPhone(t.phone))return t.seller}
   return "";
 }
+const PHONE_KEY="bgz4_phone";
 function draftData(){
-  const neg=$("fNeg").checked, at=readAttrs();
+  const at=readAttrs();
   const cache={...attrCache};
   if(attrCat)cache[attrCat]=at;
   return {title:$("fT").value,cat:$("fC").value,sub:$("fS").value,sub2:$("fS2").disabled?"":$("fS2").value,attrs:at,attrCache:cache,
-    price:neg?0:($("fP").value===""?null:Number($("fP").value)),
+    price:$("fP").value===""?null:Number($("fP").value),
     area:$("fA").value,phone:$("fPh").value,seller:sellerFor($("fPh").value),desc:$("fD").value,
-    images:[...adImgs],step:$("p3").classList.contains("on")?3:($("p2").classList.contains("on")?2:1),ts:Date.now()};
+    images:[...adImgs],ts:Date.now()};
 }
 function saveDraft(now){
   if(editId!==null)return;
@@ -38,8 +39,8 @@ function saveDraft(now){
   const run=()=>{
     if(editId!==null)return;
     const d=draftData();
-    const empty=!d.title.trim()&&!d.cat&&!d.sub&&!d.sub2&&!d.desc.trim()&&!d.phone.trim()&&!(d.seller||"").trim()&&!d.images.length&&!Object.keys(d.attrs).length&&(d.price===null)&&!$("fNeg").checked;
-    const onlyPrefill=shopFlow&&!d.title.trim()&&!d.cat&&!d.sub&&!d.sub2&&!d.desc.trim()&&!d.images.length&&!Object.keys(d.attrs).length&&(d.price===null)&&!$("fNeg").checked;
+    const empty=!d.title.trim()&&!d.cat&&!d.sub&&!d.sub2&&!d.desc.trim()&&!d.phone.trim()&&!(d.seller||"").trim()&&!d.images.length&&!Object.keys(d.attrs).length&&(d.price===null);
+    const onlyPrefill=shopFlow&&!d.title.trim()&&!d.cat&&!d.sub&&!d.sub2&&!d.desc.trim()&&!d.images.length&&!Object.keys(d.attrs).length&&(d.price===null);
     if(empty||onlyPrefill){dropDraft();return}
     draftMem=d;
     /* Хураангуйг LS-д шууд бичиж, IDB-г дараалалд оруулна — таб хаагдахад ч текст алдагдахгүй */
@@ -57,31 +58,13 @@ function fillForm(s){
   fillSubs(s.sub||"", s.sub2||"");
   fillAttrs(s.attrs||{});
   if(s.cat)attrCache[s.cat]={...(s.attrs||{})};
-  const neg=s.price!==undefined&&s.price!==null&&+s.price===0;
-  $("fNeg").checked=neg; $("fP").disabled=neg;
-  $("fP").value=(!neg&&s.price!==undefined&&s.price!==null)?s.price:"";
+  $("fP").value=(s.price!==undefined&&s.price!==null&&+s.price>0)?s.price:"";
   $("fA").value=s.area||"Багануур"; $("fPh").value=s.phone||""; $("fD").value=s.desc||"";
   $("fDCount").textContent=$("fD").value.length+" / 500";
   adImgs=s.images?[...s.images]:[];
 }
-function syncNeg(){const n=$("fNeg").checked;$("fP").disabled=n;if(n){$("fP").value="";$("fP").classList.remove("bad")}}
-function step(n){
-  $("p1").classList.toggle("on",n===1);
-  $("p2").classList.toggle("on",n===2);
-  $("p3").classList.toggle("on",n===3);
-  $("s1").classList.toggle("on",n>=1);
-  $("s2").classList.toggle("on",n>=2);
-  $("s3").classList.toggle("on",n>=3);
-  $("stepTxt").textContent=n===1?"1/3 · Үндсэн мэдээлэл":n===2?"2/3 · Зураг":"3/3 · Урьдчилан харах";
-  window.scrollTo({top:0,behavior:"smooth"});
-  if(n===2)setTimeout(()=>{const d=$("dropZone");if(d)d.focus()},40);
-  else if(n===3)setTimeout(()=>{const b=$("publishBtn");if(b)b.focus()},40);
-  else setTimeout(()=>{const t=$("fT");if(t)t.focus()},40);
-  if(n===3)renderPreview();
-  if(editId===null)saveDraft();
-}
-const REQ=["fT","fC","fP","fA","fPh"];
-const ERR={fT:"Зарын гарчиг оруулна уу",fC:"Ангилал сонгоно уу",fP:"Үнэ оруулна уу эсвэл «Тохиролцоно»-г тэмдэглэнэ үү",fA:"Байршил сонгоно уу",fPh:"Утасны дугаар 8–12 оронтой байх ёстой"};
+const REQ=["fT","fC","fA","fPh"];
+const ERR={fT:"Зарын гарчиг оруулна уу",fC:"Ангилал сонгоно уу",fA:"Байршил сонгоно уу",fPh:"Утасны дугаар 8–12 оронтой байх ёстой"};
 function validate(){
   let first=null;
   $("fT").value=$("fT").value.trim();
@@ -102,16 +85,15 @@ function validate(){
     el.classList.toggle("bad",bad);
     if(bad&&!first){first=el;toast(`${el.dataset.l} талбар ${el.min}–${el.max} хооронд бүхэл тоо байх ёстой`)}
   });
+  const pf=$("fP"), pv=pf.value.trim();
+  let pbad=false;
+  if(pv!==""){const n=Number(pv);pbad=!isFinite(n)||n<0||n!==Math.round(n)}
+  pf.classList.toggle("bad",pbad);
+  if(pbad&&!first){first=pf;toast("Үнэ 0 буюу түүнээс дээш бүхэл тоо байх ёстой")}
   if(first){first.focus();return false}
   return true;
 }
 function clearBad(e){e.target.classList.remove("bad")}
-function next(){if(validate())step(2)}
-function toPreview(){
-  if(imgBusy>0){toast("Зураг боловсруулж дуустал түр хүлээнэ үү");return}
-  if(!validate()){step(1);return}
-  step(3);
-}
 function shrink(file){
   return new Promise((res,rej)=>{
     let done=false;
@@ -143,9 +125,8 @@ function shrink(file){
 }
 function loadImgs(inp){const fs=[...inp.files];inp.value="";addFiles(fs)}
 function setPublishState(){
-  const b=$("publishBtn"), nb=$("toPvBtn"), p=$("imgProg");
+  const b=$("publishBtn"), p=$("imgProg");
   if(b)b.disabled=imgBusy>0;
-  if(nb)nb.disabled=imgBusy>0;
   const cld=!!(CLD_NAME&&CLD_PRESET);
   if(p)p.textContent=imgBusy>0?((cld?"Зураг илгээж байна… ":"Зураг боловсруулж байна… ")+Math.min(imgTotal,imgDone+1)+"/"+imgTotal+(cld&&imgPct?" · "+imgPct+"%":"")):"";
 }
@@ -182,33 +163,6 @@ function showPrev(){
   $("prev").innerHTML=adImgs.map((s,i)=>`<div class="pv"><img src="${esc(imgCard(s))}" alt="Зураг ${i+1}" onerror="${IMGERR}">${i===0?'<span class="pvmain">Үндсэн</span>':""}<button type="button" class="pvx" onclick="delImg(${i})" aria-label="Зураг устгах">×</button></div>`).join("");
 }
 function delImg(i){adImgs.splice(i,1);formDirty=true;if(editId===null)saveDraft();showPrev()}
-function previewCard(d){
-  return `<article class="card">
-    <div class="photo"><img src="${esc(imgCard(d.images[0]))}" alt="" onerror="${IMGERR}"><span class="tag">Шинэ</span></div>
-    <div class="body"><h3>${esc(d.title)}</h3><div class="price">${money(d.price)}</div>
-      <div class="meta"><span>${ic("pin")} ${esc(d.area)}</span><span>${esc(d.sub2||d.sub||d.cat)}</span></div></div></article>`;
-}
-function renderPreview(){
-  const d=draftData();
-  const chips=`<span>${ic("pin")} ${esc(d.area)}</span><span>${esc(d.cat)}</span>${d.sub?`<span>${esc(d.sub)}</span>`:""}${d.sub2?`<span>${esc(d.sub2)}</span>`:""}${attrChips(d)}`;
-  $("pvBox").innerHTML=`<div class="pvgrid">
-    <div><div class="pvlabel">Каталогт</div><div class="pvcard">${previewCard(d)}</div></div>
-    <div class="pvdet"><div class="pvlabel">Дэлгэрэнгүй хэсэгт</div>
-      <h3 class="pvh">${esc(d.title)}</h3>
-      <div class="price">${money(d.price)}</div>
-      <div class="dmeta">${chips}</div>
-      <p class="ddesc">${esc(d.desc||"Дэлгэрэнгүй мэдээлэл оруулаагүй байна.")}</p>
-      <div class="pvrow"><span class="hint">Утас:</span> <b>${esc(d.phone)}</b>${d.seller?'<span class="pvtag">'+ic("store")+" "+esc(d.seller)+'</span>':""}</div>
-    </div></div>`;
-}
-function clearDraftForm(){
-  clearTimeout(draftT); draftT=null; dropDraft();
-  REQ.forEach(x=>$(x).classList.remove("bad"));
-  fillForm({});
-  $("draftMsg").textContent="Ноорог 7 хоног хүртэл хадгалагдана";
-  step(1);
-  toast("Ноорог устгасан");
-}
 function initPostForm(){
   editId=null;
   $("fH").textContent="Шинэ зар оруулах";
@@ -232,16 +186,9 @@ function initPostForm(){
     if(myShop.area)$("fA").value=myShop.area;
     if(sn){sn.hidden=false;sn.innerHTML=`${ic("store")}<span>Та <b>«${esc(myShop.name)}»</b> дэлгүүрт бараа нэмж байна. Дэлгүүрийн нэр, утас автоматаар бөглөгдсөн.</span>`}
   }else if(sn){sn.hidden=true;sn.innerHTML=""}
+  if(!shopFlow&&!$("fPh").value.trim()){const ph=LS.get(PHONE_KEY,"");if(typeof ph==="string"&&ph)$("fPh").value=ph}
   setPublishState(); showPrev();
-  $("draftNote").hidden=false;
-  if(dr){
-    $("draftMsg").textContent="Ноорог сэргээгдлээ · 7 хоног хүртэл хадгалагдана";
-    if(dr.step>=3&&validate())step(3); else step(dr.step>=2?2:1);
-    toast("Хадгалсан ноорог сэргээгдлээ");
-  }else{
-    $("draftMsg").textContent="Ноорог 7 хоног хүртэл хадгалагдана";
-    step(1);
-  }
+  if(dr)toast("Хадгалсан ноорог сэргээгдлээ");
 }
 function initEditForm(){
   const id=+new URLSearchParams(location.search).get("id");
@@ -255,8 +202,6 @@ function initEditForm(){
   formDirty=false;
   fillForm(a);
   setPublishState(); showPrev();
-  $("draftNote").hidden=true;
-  step(1);
 }
 $("fC").innerHTML='<option value="">Сонгох</option>'+CATS.map(c=>`<option>${c[0]}</option>`).join("");
 $("fA").innerHTML=AREAS.map(a=>`<option>${a}</option>`).join("");
@@ -287,17 +232,13 @@ $("fC").addEventListener("change",()=>{
   fillAttrs(attrCache[$("fC").value]||{});
 });
 [...REQ].forEach(id=>{$(id).addEventListener("input",clearBad);$(id).addEventListener("change",clearBad)});
+$("fP").addEventListener("input",clearBad);
 $("fAttrs").addEventListener("input",clearBad);
 $("fAttrs").addEventListener("change",clearBad);
 $("fD").addEventListener("input",()=>{$("fDCount").textContent=$("fD").value.length+" / 500"});
 $("fT").addEventListener("input",()=>{$("fTCount").textContent=$("fT").value.length+" / 70"});
 $("adForm").addEventListener("input",()=>{formDirty=true;if(editId===null)saveDraft()});
 $("adForm").addEventListener("change",()=>{formDirty=true;if(editId===null)saveDraft()});
-$("adForm").addEventListener("keydown",e=>{
-  if(e.key==="Enter"&&!["TEXTAREA","BUTTON","SELECT","A"].includes(e.target.tagName)&&$("p1").classList.contains("on")){
-    e.preventDefault(); next();
-  }
-});
 (function(){
   const dz=$("dropZone"), fi=$("fFile");
   dz.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fi.click()}});
@@ -310,15 +251,11 @@ $("adForm").addEventListener("submit",async e=>{
   const now=Date.now();
   if(now-lastSubmit<700)return;
   lastSubmit=now;
-  if(!$("p3").classList.contains("on")){
-    if($("p1").classList.contains("on"))next(); else toPreview();
-    return;
-  }
   if(imgBusy>0){toast("Зураг боловсруулж дуустал түр хүлээнэ үү");return}
-  if(!validate()){step(1);return}
+  if(!validate())return;
   {const hp=$("fSite"); if(hp&&hp.value.trim()){lastSubmit=0;toast("Зар нийтлэхэд алдаа гарлаа — дахин оролдоно уу");return}}
   if(!user&&editId!==null){lastSubmit=0;toast("Зар засахын тулд эхлээд нэвтэрнэ үү");return}
-  const data={title:$("fT").value.trim(),cat:$("fC").value,sub:$("fS").value,sub2:$("fS2").disabled?"":$("fS2").value,attrs:readAttrs(),price:$("fNeg").checked?0:Number($("fP").value),area:$("fA").value,
+  const data={title:$("fT").value.trim(),cat:$("fC").value,sub:$("fS").value,sub2:$("fS2").disabled?"":$("fS2").value,attrs:readAttrs(),price:$("fP").value.trim()===""?0:Number($("fP").value),area:$("fA").value,
     phone:normPhone($("fPh").value),seller:sellerFor($("fPh").value),desc:$("fD").value.trim(),images:[...adImgs]};
   const payload={title:data.title,description:data.desc,category:data.cat,subcategory:data.sub||"",sub2:data.sub2||"",area:data.area,
     phone:data.phone,seller:data.seller||"",attrs:data.attrs,price:data.price,images:data.images};
@@ -335,6 +272,7 @@ $("adForm").addEventListener("submit",async e=>{
       applyRow(target,row);
       await notify(resubmit?("«"+data.title+"» зарыг засварлаж, дахин хяналтад илгээлээ"):("«"+data.title+"» зарыг засварлав"));
       formDirty=false;
+      LS.set(PHONE_KEY,data.phone);
       flash(resubmit?"Зар засварлагдаж, дахин хяналтад илгээгдлээ":"Зар шинэчлэгдлээ");
       location.href="listing.html?id="+editId;
     }else if(!user){
@@ -344,14 +282,17 @@ $("adForm").addEventListener("submit",async e=>{
       if(error)throw error;
       dropDraft(); clearTimeout(draftT); draftT=null;
       formDirty=false;
+      LS.set(PHONE_KEY,data.phone);
       const pend=res&&res.status==="pending";
-      flash(pend?"Таны зар хяналтад илгээгдлээ. Админ баталгаажуулсны дараа нийтлэгдэнэ":"Таны зар амжилттай нийтлэгдлээ. Засах, устгахын тулд бүртгүүлж нэвтэрнэ үү");
-      location.href="index.html";
+      $("fH").textContent=pend?"Зар хяналтад илгээгдлээ":"Зар нийтлэгдлээ";
+      $("formWrap").innerHTML=`<div class="empty"><b>${pend?"Таны зар хяналтад илгээгдлээ. Админ баталгаажуулсны дараа нийтлэгдэнэ.":"Таны зар амжилттай нийтлэгдлээ."}</b><br><span class="muted">Зочны зарыг засах, устгахыг зөвхөн админ хийнэ. Дараагийн заруудаа өөрөө засаж, устгаж, онцлохын тулд бүртгүүлээрэй.</span><br><br><a class="btn btn-gold" href="register.html">Бүртгүүлээд засаж, устгаж болно</a> <a class="btn btn-line" href="index.html">Нүүр хуудас</a></div>`;
+      window.scrollTo({top:0,behavior:"smooth"});
     }else{
       const {data:row,error}=await SB.from("ads").insert({...payload,tag:"Шинэ"}).select().single();
       if(error)throw error;
       const na=rowToAd(row); ads.unshift(na);
       dropDraft(); clearTimeout(draftT); draftT=null;
+      LS.set(PHONE_KEY,data.phone);
       const pend=adStatus(na)==="pending";
       await notify(pend?("Шинэ зар хяналтад илгээгдлээ: «"+data.title+"»"):("Шинэ зар нийтлэгдлээ: «"+data.title+"»"));
       formDirty=false;
