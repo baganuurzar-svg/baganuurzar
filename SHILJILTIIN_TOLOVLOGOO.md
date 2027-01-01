@@ -990,3 +990,12 @@ Authentication → URL Configuration:
   - **CSS:** `style.css`-д `.flabel`, `.camrow` нэмэгдсэн; `.steps`, `.steprow`, `.vipnote` CSS хэрэглэгдэхгүй үлдсэн (хор хөнөөлгүй).
   - **Хувилбар:** бүх 30 HTML `?v=41` → `?v=42`; `node scripts/seo-build.mjs` (sitemap 15 URL, ?v=42); `node --check ad-form.js` OK; `validate.cjs` → `files=30 sitemap=15 ALL STATIC CHECKS OK`; deploy амжилттай.
   - **Live QA:** `post-ad.html`, `edit-ad.html` — `core.js?v=42`, console error 0; 1200px гэрэл + 390px мобайл скриншот — нэг хуудас, цэвэр; mock RPC-тэй `flow-post.cjs` (`.tools/qa/`, бодит зар үүсгээгүй): хоосон submit → `.bad` = `fT, fC, fPh`; үнэ хоосон зочин зар → `create_guest_ad` `p_price=0`, `bgz4_phone="99112233"` хадгалагдсан, толгой «Зар нийтлэгдлээ», «Бүртгүүлээд засаж, устгаж болно» товч `register.html` рүү; дахин ачаалахад утас LS-ээс бөглөгдсөн, `#draftNote`/`.vipnote`/`.steps` байхгүй; үнэ 50000 → `p_price=50000`, pending хувилбар «Зар хяналтад илгээгдлээ»; `node scripts/monitor.mjs` → **44/44 OK**.
+
+
+- **`?v=42` → `?v=43` — Footer-ийг хялбарчилсан (2027-01-01, эзэний зөвшөөрсөн 1–4):**
+  - **1) Холбоос цөөлсөн:** `core.js` `renderFooter()` дахь `.footlinks` нь зөвхөн Нүүр, Бүх зар, Аюулгүй байдал, Үйлчилгээний нөхцөл, (`WALLET_ON` үед Хэтэвч), Зар нэмэх, Админ (`hidden`, зөвхөн админд). Header/доод цэстэй давхардсан Миний зарууд, Дуртай, Мэдэгдэл, Мессеж, Профайл, Миний дэлгүүр хасагдсан.
+  - **2) Давхар tagline хассан:** `.footbase`-ийн баруун «Нэг дор · Бүх төрлийн зар» хасагдсан.
+  - **3) `.footabout` богиносгосон:** зөвхөн «Багануурчуудын худалдаа, үйлчилгээний талбар.» («…серверт аюулгүй хадгалагдана» мөр хасагдсан).
+  - **4) Footer брэнд:** logo болон tagline `<small>` хасагдаж, зөвхөн «БАГАНУУРЫН ЗАР» текст холбоос; `.footbase` нь «© 2027 БАГАНУУРЫН ЗАР ◆ Багануур дүүрэг». CSS (`.footbrand .logo`, `.footabout strong` г.м.) хэрэглэгдэхгүй үлдсэн (хор хөнөөлгүй).
+  - **Хувилбар:** бүх 30 HTML `?v=42` → `?v=43`; `node scripts/seo-build.mjs` (sitemap 15 URL, ?v=43); `validate.cjs` → `files=30 sitemap=15 ALL STATIC CHECKS OK`; deploy амжилттай.
+  - **Live QA:** `core.js?v=43`; footer DOM: холбоос `Нүүр, Бүх зар, Аюулгүй байдал, Үйлчилгээний нөхцөл, Зар нэмэх, Админ(hidden)`, footbase «© 2027 БАГАНУУРЫН ЗАР ◆ Багануур дүүрэг», footer-т `.logo` байхгүй; desktop 1300px + 390px мобайл гэрэл/харанхуй скриншот цэвэр, `sw=390` хэвтээ халилт 0; `concheck.cjs` (index, search, listing?id=1015, post-ad) console error 0; `monitor.mjs` → **44/44 OK**.
