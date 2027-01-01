@@ -1,6 +1,7 @@
 /* ================= Миний зарууд ================= */
 function renderMyAds(){
   const box=$("myAds"); if(!box)return;
+  const sb=$("myShopBtn"); if(sb)sb.hidden=!user;
   if(!user){
     $("myShown").textContent="";
     box.innerHTML=`<div class="empty">Өөрийн заруудаа харахын тулд эхлээд нэвтэрнэ үү.<br><br><a class="btn btn-gold" href="login.html?next=my-ads.html">Нэвтрэх</a> <a class="btn btn-line" href="register.html?next=my-ads.html">Бүртгүүлэх</a></div>`;

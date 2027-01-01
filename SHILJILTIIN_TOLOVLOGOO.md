@@ -999,3 +999,14 @@ Authentication → URL Configuration:
   - **4) Footer брэнд:** logo болон tagline `<small>` хасагдаж, зөвхөн «БАГАНУУРЫН ЗАР» текст холбоос; `.footbase` нь «© 2027 БАГАНУУРЫН ЗАР ◆ Багануур дүүрэг». CSS (`.footbrand .logo`, `.footabout strong` г.м.) хэрэглэгдэхгүй үлдсэн (хор хөнөөлгүй).
   - **Хувилбар:** бүх 30 HTML `?v=42` → `?v=43`; `node scripts/seo-build.mjs` (sitemap 15 URL, ?v=43); `validate.cjs` → `files=30 sitemap=15 ALL STATIC CHECKS OK`; deploy амжилттай.
   - **Live QA:** `core.js?v=43`; footer DOM: холбоос `Нүүр, Бүх зар, Аюулгүй байдал, Үйлчилгээний нөхцөл, Зар нэмэх, Админ(hidden)`, footbase «© 2027 БАГАНУУРЫН ЗАР ◆ Багануур дүүрэг», footer-т `.logo` байхгүй; desktop 1300px + 390px мобайл гэрэл/харанхуй скриншот цэвэр, `sw=390` хэвтээ халилт 0; `concheck.cjs` (index, search, listing?id=1015, post-ad) console error 0; `monitor.mjs` → **44/44 OK**.
+
+
+- **`?v=43` → `?v=44` — Бүх хуудсыг дахин шалгаж, үлдсэн давхардал/алдааг цэвэрлэв (2027-01-01, эзэний зөвшөөрсөн 1–6 бүгд):**
+  - **1) Нүүрний промо блок хасагдсан:** `index.html`-ээс «Зар оруулах / Зараа олон хүнд хүргээрэй. / ＋ Үнэгүй зар оруулах» (`.promo`) хэсэг бүхэлдээ хасагдсан (толгойн «＋ Зар нэмэх» CTA давхардал).
+  - **2) search.html-ийн гарчиг:** «ҮР ДҮН / Сүүлийн зарууд» (`#ttl`) толгой блок хасагдсан; `.head` дотор зөвхөн `#svcClear` + `#shown` pill үлдсэн (нүүртэй ижил). `browse.js`-д `#ttl` guard аль хэдийн бий.
+  - **3) Хоосон тоо pill зассан:** `style.css`-д `#shown:empty,#myShown:empty,#favShown:empty{display:none}` нэмэгдсэн — my-ads/favorites дээр хоосон 26×14 хайрцаг харагдахаа больсон.
+  - **4) my-ads-ийн «🏪 Миний дэлгүүр» товч:** `hidden` болж, `my-ads.js` `renderMyAds()` дотор `sb.hidden=!user` — зочинд харагдахгүй, нэвтэрсэн үед л гарна.
+  - **5) quickbar search.html-ээс хасагдсан:** хайлтын формтой давхцаж байсан 5 таб (`#quickBar`) зөвхөн нүүр хуудсанд үлдсэн.
+  - **6) VIP баннер хасагдсан:** `index.html`-ээс `<section class="vipstrip" id="vip">` (374px «СУРТАЛЧИЛГАА» карousel, эхний VIP карттай ижил зараа давхар харуулж байсан) хасагдсан. `home.js` `renderHome()` нь `#vipStrip` байхгүй үед аюулгүй болсон (`if(el){…}`), `bnBind`/`bnSlides` аль хэдийн guard-тай; VIP зар карт дээрээ «VIP» badge-тайгаар хэвээр харагдана.
+  - **Хувилбар:** бүх 30 HTML `?v=43` → `?v=44`; `node scripts/seo-build.mjs` (sitemap 15 URL, ?v=44); `node --check` (home.js, my-ads.js, browse.js) OK; `validate.cjs` → `files=30 sitemap=15 ALL STATIC CHECKS OK`; deploy амжилттай.
+  - **Live QA:** `core.js?v=44`; `concheck.cjs` (index, search, my-ads, favorites, listing?id=1015, post-ad) console error 0; `myShown` `display:none`, `#myShopBtn` `hidden:true`; `favShown` `display:none`; search: `#shown="3 зар"` flex, `#ttl`/`#quickBar`/`#vipStrip` байхгүй; нүүрний section: findbar 95, catRow, listings 517 — VIP/promo байхгүй, `scrollHeight 1205` (өмнө 1707); desktop 1300px + 390px мобайл скриншот цэвэр; `monitor.mjs` → **44/44 OK**.

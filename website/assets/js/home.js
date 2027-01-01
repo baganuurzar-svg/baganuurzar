@@ -89,15 +89,17 @@ function bnBind(){
 }
 function renderHome(){
   const el=$("vipStrip");
-  const V=ads.filter(a=>adLive(a)&&isVipActive(a)).sort((a,b)=>vipRot(a)-vipRot(b));
-  if(!V.length){
-    bnIdx=0; el.className=""; el.tabIndex=-1; bnStop();
-    el.innerHTML=`<div class="vipempty"><b>Одоогоор сурталчилгаа алга.</b><span>Таны зар энд хамгийн түрүүнд байрлана.</span>${walletOpen()?`<a class="btn btn-gold" href="wallet.html#vipBuySec">⭐ VIP зар болгох</a>`:""}</div>`;
-  }else{
-    if(bnIdx>=V.length)bnIdx=0;
-    el.className="bn"; el.tabIndex=V.length>1?0:-1;
-    el.innerHTML=bnHTML(V,bnIdx);
-    bnStart();
+  if(el){
+    const V=ads.filter(a=>adLive(a)&&isVipActive(a)).sort((a,b)=>vipRot(a)-vipRot(b));
+    if(!V.length){
+      bnIdx=0; el.className=""; el.tabIndex=-1; bnStop();
+      el.innerHTML=`<div class="vipempty"><b>Одоогоор сурталчилгаа алга.</b><span>Таны зар энд хамгийн түрүүнд байрлана.</span>${walletOpen()?`<a class="btn btn-gold" href="wallet.html#vipBuySec">⭐ VIP зар болгох</a>`:""}</div>`;
+    }else{
+      if(bnIdx>=V.length)bnIdx=0;
+      el.className="bn"; el.tabIndex=V.length>1?0:-1;
+      el.innerHTML=bnHTML(V,bnIdx);
+      bnStart();
+    }
   }
   $("cats").innerHTML=[["Бүгд","✨"],...CATS].map(([n,i])=>`<button class="chip${!svcCur&&cur===n?" on":""}" onclick="pickCat('${n}')"><span class="ci">${i}</span>${n==="Бүгд"?"Бүх зар":esc(n)}</button>`).join("");
 }
