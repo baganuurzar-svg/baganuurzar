@@ -18,13 +18,18 @@ function fillAttrs(vals){
     return `<div class="f"><label for="a_${k}">${l}</label><input id="a_${k}" data-k="${k}" type="${t}" value="${esc(v)}" placeholder="${ph}"></div>`;
   }).join("");
 }
+function sellerFor(phone){
+  if(myShop&&myShop.status==="active"&&phone&&normPhone(phone)===normPhone(myShop.phone))return myShop.name;
+  if(editId!==null){const t=ads.find(x=>x.id===editId);if(t&&t.seller&&normPhone(phone)===normPhone(t.phone))return t.seller}
+  return "";
+}
 function draftData(){
   const neg=$("fNeg").checked, at=readAttrs();
   const cache={...attrCache};
   if(attrCat)cache[attrCat]=at;
   return {title:$("fT").value,cat:$("fC").value,sub:$("fS").value,sub2:$("fS2").disabled?"":$("fS2").value,attrs:at,attrCache:cache,
     price:neg?0:($("fP").value===""?null:Number($("fP").value)),
-    area:$("fA").value,phone:$("fPh").value,seller:$("fSell").value,desc:$("fD").value,
+    area:$("fA").value,phone:$("fPh").value,seller:sellerFor($("fPh").value),desc:$("fD").value,
     images:[...adImgs],step:$("p3").classList.contains("on")?3:($("p2").classList.contains("on")?2:1),ts:Date.now()};
 }
 function saveDraft(now){
@@ -55,7 +60,7 @@ function fillForm(s){
   const neg=s.price!==undefined&&s.price!==null&&+s.price===0;
   $("fNeg").checked=neg; $("fP").disabled=neg;
   $("fP").value=(!neg&&s.price!==undefined&&s.price!==null)?s.price:"";
-  $("fA").value=s.area||"Багануур"; $("fPh").value=s.phone||""; $("fSell").value=s.seller||""; $("fD").value=s.desc||"";
+  $("fA").value=s.area||"Багануур"; $("fPh").value=s.phone||""; $("fD").value=s.desc||"";
   $("fDCount").textContent=$("fD").value.length+" / 500";
   adImgs=s.images?[...s.images]:[];
 }
@@ -223,7 +228,6 @@ function initPostForm(){
   fillForm(dr||{});
   const sn=$("shopNote");
   if(shopFlow){
-    $("fSell").value=myShop.name;
     $("fPh").value=myShop.phone;
     if(myShop.area)$("fA").value=myShop.area;
     if(sn){sn.hidden=false;sn.innerHTML=`${ic("store")}<span>Та <b>«${esc(myShop.name)}»</b> дэлгүүрт бараа нэмж байна. Дэлгүүрийн нэр, утас автоматаар бөглөгдсөн.</span>`}
@@ -315,7 +319,7 @@ $("adForm").addEventListener("submit",async e=>{
   {const hp=$("fSite"); if(hp&&hp.value.trim()){lastSubmit=0;toast("Зар нийтлэхэд алдаа гарлаа — дахин оролдоно уу");return}}
   if(!user&&editId!==null){lastSubmit=0;toast("Зар засахын тулд эхлээд нэвтэрнэ үү");return}
   const data={title:$("fT").value.trim(),cat:$("fC").value,sub:$("fS").value,sub2:$("fS2").disabled?"":$("fS2").value,attrs:readAttrs(),price:$("fNeg").checked?0:Number($("fP").value),area:$("fA").value,
-    phone:normPhone($("fPh").value),seller:$("fSell").value.trim(),desc:$("fD").value.trim(),images:[...adImgs]};
+    phone:normPhone($("fPh").value),seller:sellerFor($("fPh").value),desc:$("fD").value.trim(),images:[...adImgs]};
   const payload={title:data.title,description:data.desc,category:data.cat,subcategory:data.sub||"",sub2:data.sub2||"",area:data.area,
     phone:data.phone,seller:data.seller||"",attrs:data.attrs,price:data.price,images:data.images};
   const wasEdit=editId!==null;
