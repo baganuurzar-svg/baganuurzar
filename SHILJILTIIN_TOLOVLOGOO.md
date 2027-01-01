@@ -958,3 +958,10 @@ Authentication → URL Configuration:
   - **Код:** `post-ad.html`, `edit-ad.html`-ээс `#fSell` («Дэлгүүрийн нэр») талбар хасагдсан. `ad-form.js`: шинэ `sellerFor(phone)` туслах — хэрэглэгчийн дэлгүүр `active` бөгөөд зар оруулж буй утас дэлгүүрийн утастай таарвал `seller = myShop.name`, засах үед хуучин зарын `seller`-ийг (утас таарвал) хадгална, энгийн шинэ зард `seller = ""`. Ноорог, урьдчилан харах, хадгалах бүгд `sellerFor`-оор тооцно; `?shop=1` горимд утас/байршил автоматаар бөглөгдөж, урьдчилан харахад дэлгүүрийн шошго гарна.
   - **Хувилбар:** бүх 30 HTML `?v=37` → `?v=38`; `node scripts/seo-build.mjs` (sitemap 15 URL, ?v=38); `validate.cjs` OK; `node --check ad-form.js` OK; deploy амжилттай.
   - **Live QA:** `post-ad.html`, `edit-ad.html?id=1015` — `core.js?v=38`, console error 0; `#fSell` болон «Дэлгүүрийн нэр» label формд байхгүй (`ad-form.js?v=38`); 1200px скриншот — форм цэвэрхэн, утасны дугаарын талбар дан үлдэж, VIP мэдэгдэл/тайлбар хэвийн; `node scripts/monitor.mjs` → **44/44 OK**.
+
+
+- **`?v=38` → `?v=39` — Нүүр хуудаснаас «Бидний тухай / Багануурчуудын талбар» хэсгийг хасав (2027-01-01, эзэний хүсэлтээр):**
+  - **Хүсэлт:** нүүр хуудасны «Бидний тухай» хэсэг (гарчиг «Багануурчуудын талбар», товч танилцуулга, «Ангилал» холбоосын мөр) шаардлагагүй — хасах.
+  - **Код:** `website/index.html`-ээс `<section id="about">` блок бүхэлдээ (eyebrow + h1 + `p.muted` + `nav.seonav`) хасагдсан; промо хэсгээс шууд `</main>` руу шилжинэ. `.seonav` CSS хэвээр үлдсэн (өөр хуудас ашиглахгүй, хор хөнөөлгүй); ангиллын 8 статик SEO хуудас (`baganuur-*.html`) болон sitemap-д хэвээр байна.
+  - **Хувилбар:** бүх 30 HTML `?v=38` → `?v=39`; `node scripts/seo-build.mjs` (sitemap 15 URL, ?v=39); `validate.cjs` → `files=30 sitemap=15 ALL STATIC CHECKS OK`; deploy амжилттай.
+  - **Live QA:** `index.html` — `core.js?v=39`, console error 0; `#about` байхгүй, `.seonav` = 0; мобайл 390px толгой 118px + `.mctarow` хэвийн; харанхуй горимын desktop скриншот — промо баннер, ангиллын чипс, «Сүүлийн зарууд» эвдрэлгүй; `node scripts/monitor.mjs` → **44/44 OK**.
